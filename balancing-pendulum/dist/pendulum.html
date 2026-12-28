@@ -3,61 +3,86 @@
 <head>
 <meta charset="utf-8">
 <title>Balancing pendulum</title>
-<meta name="claude:search" content="An interactive cart and pole physics simulator, also known as an inverted pendulum or cartpole. The viewer starts, pauses, resets and changes the speed of a live simulation, shoves or drags the pole, and tunes the controller and physics with sliders. Live numbers, charts and a control loop diagram show the state, in black and blood red. The scene is a cart on a rail over a bright yellow field.">
+<meta name="claude:search" content="A live balancing pendulum: a motor on a cart keeps a pole upright, like a broom on a hand. The visitor presses Start, pushes the cart, drags the pole and tries one-click experiments such as a weak motor or the Moon. A diagram shows how the motor decides, and all numbers, charts and settings open below. Black page with blood red accents.">
+<meta name="description" content="A motor keeps a pole upright, live in your browser. Try to knock it over.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23dc1f3a' d='M16 1 25 15a11 11 0 1 1-18 0Z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap">
 <style>
-/* Shared by both pages. The look follows blood-lang.org: black, blood red, a poster title and code lettering. */
+/* Shared by both pages. The look follows blood-lang.org: black, blood red, and a poster title. */
 :root{color-scheme:dark;--bg:#0a0a0a;--panel:#151313;--ink:#f4f2ee;--soft:#b3aea6;--line:#393533;--red:#dc1f3a;--bright:#ff4f63}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:24px}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
 nav,header,main{padding-inline:max(16px,calc((100vw - 1200px)/2))}
 nav{display:flex;flex-wrap:wrap;gap:0 24px;background:var(--red)}
-nav a{display:flex;align-items:center;min-height:44px;color:#0a0a0a;font-weight:600;text-decoration:none}
+nav a{display:flex;align-items:center;min-height:44px;color:#fff;font-weight:600;text-decoration:none}
 nav a:hover,nav a[aria-current]{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:5px}
 h1{font:400 clamp(40px,7vw,76px)/1 Anton,Impact,"Arial Narrow Bold",sans-serif;text-transform:uppercase;letter-spacing:.01em;color:var(--red);margin:0}
-h2{font:400 24px/1.2 Anton,Impact,"Arial Narrow Bold",sans-serif;letter-spacing:.02em;margin:0 0 6px}
+h2{font:400 28px/1.2 Anton,Impact,"Arial Narrow Bold",sans-serif;letter-spacing:.02em;margin:0 0 6px}
 p{margin:0 0 12px;color:var(--soft);max-width:68ch}
 main a{color:var(--bright)}
 :focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 
-header{background:var(--panel);padding-top:24px;border-bottom:4px solid var(--red)}
-.top{display:flex;flex-wrap:wrap;gap:4px 24px;align-items:center;justify-content:space-between}
-#status{margin:0;font-weight:600;padding:2px 10px;background:var(--red);color:#0a0a0a}
-#stage{display:block;width:100%;height:clamp(260px,42vh,420px);touch-action:pan-y;cursor:grab}
+header{padding-block:28px 20px}
+header p{font-size:20px;color:var(--ink);margin:14px 0 0;max-width:none}
+main{padding-bottom:56px}
+#play{border-color:var(--red);background:var(--red);color:#fff;min-width:120px}
+#play:hover:enabled{border-color:var(--ink)}
+.lab{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px 32px;align-items:start}
+.scene{background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+#status{margin:0;max-width:none;padding:14px 20px;background:var(--red);color:#fff;font-size:18px;font-weight:600;line-height:1.4}
+#stage{display:block;width:100%;height:clamp(260px,40vh,400px);touch-action:pan-y;cursor:grab}
 #stage.held{cursor:grabbing}
-.bar{display:flex;flex-wrap:wrap;gap:8px;padding-block:12px 16px}
-button,select{font:600 15px/1 "IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;min-height:44px;padding:0 14px;border-radius:3px;border:2px solid var(--soft);background:transparent;color:var(--ink);cursor:pointer}
-select{font-size:16px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;padding:12px 20px}
+.bar+.bar{border-top:1px solid var(--line)}
+button,select{font:600 16px/1.2 "IBM Plex Sans",system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:4px;border:2px solid var(--soft);background:transparent;color:var(--ink);cursor:pointer}
 button:hover:enabled,select:hover{border-color:var(--ink)}
-button[aria-pressed=true]{border-color:var(--red);background:var(--red);color:#0a0a0a}
-#play{border-color:var(--ink);background:var(--ink);color:#0a0a0a}
 button:disabled{opacity:.45;cursor:default}
 option{background:var(--bg);color:var(--ink)}
 .speed{display:flex;align-items:center;gap:8px;font-weight:600}
-main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 48px;padding-block:28px 48px}
-.wide{grid-column:1/-1}
-.head{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
-.head output{font-size:20px;font-weight:600;white-space:nowrap}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0;border-top:1px solid var(--line)}
+.facts div{padding:12px 20px}
+.facts div+div{border-left:1px solid var(--line)}
+.facts dd{margin:0;font-size:18px;font-weight:600;line-height:1.35;font-variant-numeric:tabular-nums}
+dt{color:var(--soft)}
+#tries{display:grid;gap:8px}
+#tries button{display:block;width:100%;padding:10px 14px;text-align:start;border-width:1px;border-color:var(--line);background:var(--panel)}
+#tries button:hover{border-color:var(--soft)}
+#tries button[aria-pressed=true]{border-color:var(--red);box-shadow:inset 5px 0 var(--red)}
+#tries span{display:block;margin-top:2px;font-weight:400;font-size:15px;line-height:1.4;color:var(--soft)}
+section{margin-top:56px}
+.lab section{margin:0}
+ol{margin:0 0 20px;padding-left:24px;max-width:68ch}
+li{margin-bottom:6px}
 svg{display:block;width:100%}
 .chart{height:150px}
 .chart text{fill:var(--soft);font-size:13px}
-#loop text{fill:var(--ink);font-size:14px}
+#loop text{fill:var(--ink);font-size:15px}
 #loop .note{fill:var(--soft)}
-#loop .value{font-weight:600}
+#loop .value{font-weight:600;font-variant-numeric:tabular-nums}
 #loop .off{opacity:.4}
+details{border-top:1px solid var(--line)}
+details:last-of-type{border-bottom:1px solid var(--line)}
+summary{padding:16px 0;font-size:18px;font-weight:600;cursor:pointer}
+summary:hover{color:var(--bright)}
+summary span{display:block;padding-left:20px;font-size:16px;font-weight:400;color:var(--soft)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 48px;padding-block:8px 28px}
+.all{grid-column:1/-1}
+h3{margin:0 0 6px;font-size:18px;line-height:1.4}
+.head{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.head output{font-size:18px;font-weight:600;white-space:nowrap}
 #parts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px 40px}
-dl{margin:0}
-dl div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px;padding-block:5px;border-top:1px solid var(--line)}
-dt{color:var(--soft)}
-dd{margin:0 0 0 auto;font-weight:600;white-space:nowrap}
+#parts dl{margin:0}
+#parts dl div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px;padding-block:5px;border-top:1px solid var(--line)}
+#parts dd{margin:0 0 0 auto;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
 .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding-block:6px}
 .row output{font-weight:600}
 input[type=range]{grid-column:1/-1;width:100%;height:32px;margin:0;accent-color:var(--red);cursor:pointer}
-@media(max-width:1000px){#parts{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:640px){main{grid-template-columns:minmax(0,1fr)}dl div{display:block}dd{margin:0}}
+@media(max-width:1000px){.lab{grid-template-columns:minmax(0,1fr)}#tries{grid-template-columns:repeat(2,minmax(0,1fr))}#parts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){header p{font-size:18px}#tries,.two{grid-template-columns:minmax(0,1fr)}.bar{padding-inline:12px}#status{padding-inline:12px;min-height:78px}
+.facts{grid-template-columns:minmax(0,1fr)}.facts div{display:flex;justify-content:space-between;gap:12px;padding:8px 12px}.facts div+div{border-left:0;border-top:1px solid var(--line)}.facts dd{font-size:16px;text-align:end}
+#parts dl div{display:block}#parts dd{margin:0}}
 </style>
 </head>
 <body>
@@ -69,32 +94,65 @@ input[type=range]{grid-column:1/-1;width:100%;height:32px;margin:0;accent-color:
   <a href="https://github.com/Code-in-Blood/Basic-Engineering/tree/main/balancing-pendulum">Source code</a>
 </nav>
 <header>
-  <div class="top"><h1>Balancing pendulum</h1><p id="status" role="status">Loading</p></div>
-  <canvas id="stage" role="img" aria-label="A pole hinged to a cart on a rail"></canvas>
-  <div class="bar">
-    <button id="play" disabled>Start</button>
-    <button id="reset" disabled>Reset</button>
-    <label class="speed" for="speed">Speed <select id="speed"><option value="0.1">0.1×</option><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="5">5×</option></select></label>
-    <button id="left">Shove left</button>
-    <button id="right">Shove right</button>
-    <button id="stand">Stand it up</button>
-    <button id="motor" aria-pressed="true">Controller on</button>
-    <select id="preset" aria-label="Try a setup"></select>
-  </div>
+  <h1>Balancing pendulum</h1>
+  <p>A motor keeps this pole upright, the way you balance a broom on your hand. Can you knock it over?</p>
 </header>
 <main>
-  <section class="wide" id="parts" aria-label="Live state"></section>
-  <section class="wide">
-    <h2>How the controller decides</h2>
-    <p>Every 0.001 s of simulated time, the controller measures the cart and pole, multiplies each measurement by its gain, and adds the results. That sum, up to the motor's limit, is the push. The cart and pole move, and the loop starts again.</p>
-    <svg id="loop" role="img" aria-label="Block diagram of the control loop: four measurements times their gains are added, limited by the motor, joined by your shove, and applied to the cart and pole, whose new state is measured again"></svg>
+  <div class="lab">
+    <div class="scene">
+      <p id="status" role="status">Loading</p>
+      <canvas id="stage" role="img" aria-label="A pole with a red drop on top, hinged to a cart on a rail"></canvas>
+      <div class="bar">
+        <button id="play" disabled>Start</button>
+        <button id="left" disabled>← Push left</button>
+        <button id="right" disabled>Push right →</button>
+        <button id="stand">Stand it up</button>
+      </div>
+      <dl class="facts">
+        <div><dt>The pole leans</dt><dd id="factLean"></dd></div>
+        <div><dt>The motor</dt><dd id="factMotor"></dd></div>
+        <div><dt>The cart is</dt><dd id="factCart"></dd></div>
+      </dl>
+      <div class="bar">
+        <button id="motor">Turn motor off</button>
+        <button id="reset" disabled>Reset</button>
+        <label class="speed" for="speed">Speed <select id="speed"><option value="0.1">Very slow (0.1×)</option><option value="0.25">Slow (0.25×)</option><option value="0.5">Half (0.5×)</option><option value="1" selected>Normal (1×)</option><option value="2">Fast (2×)</option><option value="5">Very fast (5×)</option></select></label>
+      </div>
+    </div>
+    <section>
+      <h2>Try an experiment</h2>
+      <div id="tries"></div>
+    </section>
+  </div>
+  <section>
+    <h2>How does it stay up?</h2>
+    <p>The motor follows a simple recipe, 1,000 times for every second in the simulation:</p>
+    <ol>
+      <li><b>Look.</b> How far does the pole lean, and how fast is it falling? Where is the cart, and how fast is it rolling?</li>
+      <li><b>Decide.</b> Multiply each answer by how much it matters, then add them up.</li>
+      <li><b>Push.</b> Push the cart that hard, but never harder than the motor can.</li>
+    </ol>
+    <p>Here is that recipe with the numbers it is using right now. A plus sign pushes right and a minus sign pushes left. N stands for newton, a unit of force. Holding up an apple takes about 1 N.</p>
+    <svg id="loop" role="img" aria-label="Diagram of the recipe, in a loop: four measurements, each multiplied by how much it matters, are added, limited by the motor's strength, joined by your push, and applied to the cart and pole, which are then measured again"></svg>
   </section>
-  <section><div class="head"><h2>Lean over time</h2><output id="leanNow"></output></div><svg class="chart" id="leanChart" role="img" aria-label="Lean over the last 10 seconds"></svg></section>
-  <section><div class="head"><h2>Total energy over time</h2><output id="energyNow"></output></div><svg class="chart" id="energyChart" role="img" aria-label="Energy over the last 10 seconds"></svg></section>
-  <section class="wide"><p id="rule"></p><p id="clock"></p></section>
-  <section><h2>Controller</h2><p>How hard the motor reacts to each thing it measures.</p><div id="gains"></div></section>
-  <section><h2>Physics</h2><p>The cart, the pole and the world they are in.</p><div id="world"></div></section>
-  <p class="wide">You can also drag the red drop, or press the left and right arrow keys to shove. A Blood program, compiled to WebAssembly, works out the motion, the energy and the controller's push while you watch. It stops when you pause or switch to another tab. <a href="about.html">See the code behind it</a>.</p>
+  <section>
+    <h2>Look closer</h2>
+    <details id="settings"><summary>Change the settings<span>Build your own cart and pole, and tune how the motor reacts.</span></summary>
+      <div class="two">
+        <div><h3>How the motor reacts</h3><p>Bigger numbers mean a stronger reaction.</p><div id="gains"></div></div>
+        <div><h3>The cart, the pole and the world</h3><p>Earth's gravity is 9.81. The Moon's is 1.62.</p><div id="world"></div></div>
+      </div>
+    </details>
+    <details id="more"><summary>See all the numbers<span>Charts of the last 10 seconds, forces, speeds and energy.</span></summary>
+      <div class="two">
+        <div><div class="head"><h3>Lean</h3><output id="leanNow"></output></div><svg class="chart" id="leanChart" role="img" aria-label="Lean over the last 10 seconds"></svg></div>
+        <div><div class="head"><h3>Total energy</h3><output id="energyNow"></output></div><svg class="chart" id="energyChart" role="img" aria-label="Energy over the last 10 seconds"></svg></div>
+        <div class="all" id="parts"></div>
+        <div class="all"><p id="rule"></p><p id="clock"></p></div>
+      </div>
+    </details>
+    <p style="margin-top:24px">Everything that moves here is worked out as you watch, by a program written in the <a href="https://blood-lang.org/">Blood language</a>. It stops when you pause or switch to another tab. <a href="about.html">See how it was made</a>.</p>
+  </section>
 </main>
 <script type="text/plain" id="worker">
 // Runs the Blood simulator away from the page, so a slow controller can't freeze the buttons.
@@ -177,37 +235,38 @@ const workerUrl = URL.createObjectURL(new Blob([$('worker').textContent], { type
 // place in the simulator's memory, name, unit, min, max, step, starting value
 const sliders = {
   gains: [
-    [10, 'Reaction to lean', 'N/rad', 0, 120, 1, 40],
-    [11, 'Reaction to lean speed', 'N·s/rad', 0, 30, .5, 8],
-    [12, 'Pull back to the middle', 'N/m', 0, 20, .5, 3],
-    [13, 'Reaction to cart speed', 'N·s/m', 0, 20, .5, 4.5],
-    [14, 'Strongest push', 'N', 1, 60, 1, 20],
+    [10, 'To leaning', 'N/rad', 0, 120, 1, 40],
+    [11, 'To falling speed', 'N·s/rad', 0, 30, .5, 8],
+    [12, 'To being away from the middle', 'N/m', 0, 20, .5, 3],
+    [13, 'To cart speed', 'N·s/m', 0, 20, .5, 4.5],
+    [14, 'Motor strength', 'N', 1, 60, 1, 20],
   ],
   world: [
     [6, 'Pole length', 'm', .2, 1.2, .05, .6],
-    [5, 'Drop mass', 'kg', .05, 2, .05, .2],
-    [4, 'Cart mass', 'kg', .2, 5, .1, 1],
+    [5, 'Weight on top', 'kg', .05, 2, .05, .2],
+    [4, 'Cart weight', 'kg', .2, 5, .1, 1],
     [7, 'Gravity', 'm/s²', 0, 25, .01, 9.81],
-    [8, 'Cart drag', 'N·s/m', 0, 2, .05, .1],
-    [9, 'Hinge drag', 'N·m·s/rad', 0, .1, .001, .002],
+    [8, 'Friction on the cart', 'N·s/m', 0, 2, .05, .1],
+    [9, 'Friction in the hinge', 'N·m·s/rad', 0, .1, .001, .002],
   ],
 };
 const all = [...sliders.gains, ...sliders.world];
-const presets = {
-  'Starting setup': {},
-  'Weak motor': { 14: 2 },
-  'Shaky controller': { 10: 30, 11: 2, 12: 1, 13: 2 },
-  'Short pole': { 6: .25 },
-  'On the Moon': { 7: 1.62 },
-  'No drag at all': { 8: 0, 9: 0 },
-};
+// name, what to look for, settings that differ from the start, and whether the motor is on
+const tries = [
+  ['Normal', 'The motor catches the pole. Push it and see.', {}, true],
+  ['Switch the motor off', 'Nothing holds the pole up, so it falls and swings.', {}, false],
+  ['Weak motor', 'It reacts correctly but cannot push hard enough.', { 14: 2 }, true],
+  ['Shaky motor', 'It reacts to the lean but hardly to the falling speed, so it wobbles.', { 10: 30, 11: 2, 12: 1, 13: 2 }, true],
+  ['Short pole', 'It falls faster, like a pencil on your finger.', { 6: .25 }, true],
+  ['On the Moon', 'Gravity is six times weaker, so falling is slow.', { 7: 1.62 }, true],
+];
 const START = [0, 0, .2, 0]; // position, speed, lean, lean speed
 const SPAN = 10;             // seconds shown in the charts
 
 const settings = {};
 let worker = null, now = null;       // the running simulator, and the last state it reported
 let mode = 'loading';                // loading, ready, running, paused or stuck
-let speed = 1, on = true, held = false;
+let speed = 1, on = true, held = false, dragged = false, fell = false;
 let waiting = false, waited = 0;     // whether a tick is unanswered, and for how long
 let raf = 0, last = 0, carry = 0, dirty = false, numbersAt = 0, camera = 0;
 let trail = [];
@@ -272,6 +331,7 @@ function setMode(m) {
   $('play').disabled = m === 'loading' || m === 'stuck';
   $('reset').disabled = m === 'loading';
   $('left').disabled = $('right').disabled = m !== 'running';
+  $('stand').disabled = m === 'loading' || m === 'stuck';
   wake();
 }
 function place(restart) {
@@ -285,8 +345,7 @@ function reset() {
 }
 function setMotor(v) {
   on = v;
-  $('motor').setAttribute('aria-pressed', on);
-  $('motor').textContent = on ? 'Controller on' : 'Controller off';
+  $('motor').textContent = on ? 'Turn motor off' : 'Turn motor on';
   send({ do: 'motor', value: on });
 }
 const push = value => { if (mode === 'running') send({ do: 'shove', value }); };
@@ -308,26 +367,35 @@ for (const group in sliders) {
 for (const [slot, , , min, max, , start] of all) {
   const v = saved[slot];
   put(slot, v >= min && v <= max ? v : start);
-  $('s' + slot).addEventListener('input', e => { put(slot, +e.target.value); $('preset').value = ''; save(); });
+  $('s' + slot).addEventListener('input', e => { put(slot, +e.target.value); choose(-1); save(); });
 }
-$('preset').innerHTML = '<option value="" hidden>Custom setup</option>' + Object.keys(presets).map(p => `<option>${p}</option>`).join('');
-$('preset').value = all.every(s => settings[s[0]] === s[6]) ? 'Starting setup' : '';
-$('preset').onchange = e => {
-  const p = presets[e.target.value];
-  for (const s of all) put(s[0], p[s[0]] ?? s[6]);
-  save();
-  setMotor(true);
-  place(false);
-};
+// An experiment changes the settings, stands the pole up and starts right away.
+$('tries').innerHTML = tries.map(([name, look]) => `<button aria-pressed="false">${name}<span>${look}</span></button>`).join('');
+const cards = [...$('tries').children];
+const choose = n => cards.forEach((card, i) => card.setAttribute('aria-pressed', i === n));
+cards.forEach((card, i) => {
+  card.onclick = () => {
+    const [, , change, motor] = tries[i];
+    for (const s of all) put(s[0], change[s[0]] ?? s[6]);
+    save();
+    if (mode === 'stuck') reset();
+    setMotor(motor);
+    choose(i);
+    place(false);
+    if (mode === 'ready' || mode === 'paused') setMode('running');
+    $('status').scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+  };
+});
+choose(all.every(s => settings[s[0]] === s[6]) ? 0 : -1);
 $('play').onclick = () => setMode(mode === 'running' ? 'paused' : 'running');
 $('reset').onclick = reset;
 $('speed').onchange = e => { speed = +e.target.value; };
-$('motor').onclick = () => setMotor(!on);
+$('motor').onclick = () => { setMotor(!on); choose(-1); };
 $('left').onclick = () => push(-8);
 $('right').onclick = () => push(8);
 $('stand').onclick = () => place(false);
 addEventListener('keydown', e => {
-  if (e.target.matches('input,select') || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.target.matches('input,select,summary') || e.altKey || e.ctrlKey || e.metaKey) return;
   if (e.key === 'ArrowLeft') push(-8); else if (e.key === 'ArrowRight') push(8); else return;
   e.preventDefault();
 });
@@ -353,12 +421,12 @@ const parts = {
   ],
   Pole: [
     ['Lean', () => `${fixed(degrees(), 1)}°`],
-    ['Lean speed', () => `${fixed(now.state[3] * 180 / Math.PI, 0)} °/s`],
+    ['Falling speed', () => `${fixed(now.state[3] * 180 / Math.PI, 0)} °/s`],
     ['Acceleration', () => `${fixed(now.poleAccel * 180 / Math.PI, 0)} °/s²`],
   ],
   Motor: [
     ['Push', () => `${fixed(now.motor, 2)} N`],
-    ['Share of its limit', () => `${on ? fixed(Math.abs(now.motor) / settings[14] * 100, 0) : 0}%`],
+    ['Share of its strength', () => `${on ? fixed(Math.abs(now.motor) / settings[14] * 100, 0) : 0}%`],
     ['Power', () => `${fixed(now.motorPower, 2)} W`],
   ],
   Energy: [
@@ -368,14 +436,14 @@ const parts = {
   ],
 };
 const cells = [];
-$('parts').innerHTML = Object.entries(parts).map(([name, rows]) => `<div><h2>${name}</h2><dl>${rows.map(([label, value]) =>
+$('parts').innerHTML = Object.entries(parts).map(([name, rows]) => `<div><h3>${name}</h3><dl>${rows.map(([label, value]) =>
   `<div><dt>${label}</dt><dd id="v${cells.push(value) - 1}"></dd></div>`).join('')}</dl></div>`).join('');
 
 // The control loop. It is laid out left to right, or top to bottom on a narrow screen.
 const newton = v => `${fixed(v, 1)} N`;
-const asks = [['Lean', 10], ['Lean speed', 11], ['Position', 12], ['Cart speed', 13]];
+const asks = [['Lean', 10], ['Falling speed', 11], ['Cart position', 12], ['Cart speed', 13]];
 function layLoop() {
-  const svg = $('loop'), w = svg.clientWidth, wide = w >= 760;
+  const svg = $('loop'), w = svg.clientWidth, wide = w >= 900;
   const line = (d, arrow = true) => `<path d="${d}" fill="none" stroke="var(--soft)" stroke-width="2"${arrow ? ' marker-end="url(#tip)"' : ''}/>`;
   const box = (x, y, bw, bh) => `<rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="3" fill="var(--panel)" stroke="var(--red)" stroke-width="2"/>`;
   const text = (x, y, t, { id = '', anchor = 'start', kind = '' } = {}) => `<text x="${x}" y="${y}" text-anchor="${anchor}" class="${kind}"${id && ` id="${id}"`}>${t}</text>`;
@@ -395,26 +463,26 @@ function layLoop() {
     asks.forEach((_, i) => { out += line(`M${end} ${rowY(i) + 21}H${bus}`, false); });
     out += line(`M${bus} ${rowY(0) + 21}V${last}`, false) + line(`M${bus} ${y}H${s1 - 17}`) + plus(s1, y);
     out += text(s1, y + 40, 'Sum', { ...mid, kind: 'note' }) + text(s1, y + 60, '', live('sum'));
-    out += line(`M${s1 + 16} ${y}H${lx - 1}`) + `<g id="limit">${box(lx, y - 36, lw, 72)}${text(lx + lw / 2, y - 6, 'Motor limit', mid)}${text(lx + lw / 2, y + 18, '', live('cap'))}</g>`;
+    out += line(`M${s1 + 16} ${y}H${lx - 1}`) + `<g id="limit">${box(lx, y - 36, lw, 72)}${text(lx + lw / 2, y - 6, 'Motor strength', mid)}${text(lx + lw / 2, y + 18, '', live('cap'))}</g>`;
     out += line(`M${lx + lw} ${y}H${s2 - 17}`) + line(`M${s2} 48V${y - 17}`) + plus(s2, y);
-    out += text(s2, 18, 'Your shove', { ...mid, kind: 'note' }) + text(s2, 38, '', live('yours'));
-    out += text(s2, y + 40, 'Push', { ...mid, kind: 'note' }) + text(s2, y + 60, '', live('total'));
+    out += text(s2, 18, 'Your push', { ...mid, kind: 'note' }) + text(s2, 38, '', live('yours'));
+    out += text(s2, y + 40, 'Total push', { ...mid, kind: 'note' }) + text(s2, y + 60, '', live('total'));
     out += line(`M${s2 + 16} ${y}H${px - 1}`) + box(px, y - 36, pw, 72) + text(px + pw / 2, y - 6, 'Cart', mid) + text(px + pw / 2, y + 16, 'and pole', mid);
     out += line(`M${px + pw / 2} ${y + 36}V250H10V${rowY(0) + 21}`, false);
-    out += text(w / 2, 278, 'New position, speed, lean and lean speed, every 0.001 s', { ...mid, kind: 'note' });
+    out += text(w / 2, 278, 'The cart and pole move, and the motor looks again', { ...mid, kind: 'note' });
   } else {
     h = 610;
     const cx = w / 2, bus = w - 10, left = cx - 28;
     asks.forEach((_, i) => { out += line(`M${end} ${rowY(i) + 21}H${bus}`, false); });
     out += line(`M${bus} ${rowY(0) + 21}V252H${cx + 17}`) + plus(cx, 252);
     out += text(left, 248, 'Sum', { anchor: 'end', kind: 'note' }) + text(left, 268, '', live('sum', 'end'));
-    out += line(`M${cx} 268V299`) + `<g id="limit">${box(cx - 80, 300, 160, 66)}${text(cx, 328, 'Motor limit', mid)}${text(cx, 350, '', live('cap'))}</g>`;
+    out += line(`M${cx} 268V299`) + `<g id="limit">${box(cx - 80, 300, 160, 66)}${text(cx, 328, 'Motor strength', mid)}${text(cx, 350, '', live('cap'))}</g>`;
     out += line(`M${cx} 366V403`) + plus(cx, 420) + line(`M${cx + 58} 420H${cx + 17}`);
-    out += text(cx + 64, 416, 'Your shove', { kind: 'note' }) + text(cx + 64, 436, '', live('yours', 'start'));
-    out += text(left, 416, 'Push', { anchor: 'end', kind: 'note' }) + text(left, 436, '', live('total', 'end'));
+    out += text(cx + 64, 416, 'Your push', { kind: 'note' }) + text(cx + 64, 436, '', live('yours', 'start'));
+    out += text(left, 416, 'Total push', { anchor: 'end', kind: 'note' }) + text(left, 436, '', live('total', 'end'));
     out += line(`M${cx} 436V471`) + box(cx - 80, 472, 160, 50) + text(cx, 502, 'Cart and pole', mid);
     out += line(`M${cx} 522V546H10V${rowY(0) + 21}`, false);
-    out += text(cx, 574, 'New position, speed, lean', { ...mid, kind: 'note' }) + text(cx, 594, 'and lean speed, every 0.001 s', { ...mid, kind: 'note' });
+    out += text(cx, 574, 'The cart and pole move,', { ...mid, kind: 'note' }) + text(cx, 594, 'and the motor looks again', { ...mid, kind: 'note' });
   }
   svg.setAttribute('height', h);
   svg.innerHTML = out;
@@ -423,7 +491,7 @@ function showLoop() {
   const given = Math.abs(Math.atan2(Math.sin(now.state[2]), Math.cos(now.state[2]))) > 1;
   asks.forEach(([, slot], i) => { set('k' + i, String(settings[slot])); set('a' + i, newton(now.asks[i])); });
   set('sum', newton(now.asks.reduce((a, b) => a + b)));
-  set('cap', !on ? 'Off' : held ? 'Waiting' : given ? 'Gave up' : `±${settings[14]} N`);
+  set('cap', !on ? 'Off' : held ? 'Waiting' : given ? 'Gave up' : `up to ${settings[14]} N`);
   $('limit').classList.toggle('off', !on || held || given);
   set('yours', newton(now.shove));
   set('total', newton(now.motor + now.shove));
@@ -433,16 +501,27 @@ const set = (id, text) => { if ($(id).textContent !== text) $(id).textContent = 
 function numbers() {
   showLoop();
   cells.forEach((value, i) => set('v' + i, value()));
-  set('leanNow', `${fixed(chart('leanChart', 'lean', '°', [-10, 10]), 1)}°`);
-  set('energyNow', `${fixed(chart('energyChart', 'energy', ' J', [0, 1]), 3)} J`);
-  set('clock', `Simulated time: ${now.time.toFixed(1)} s. Blood has worked out ${now.steps.toLocaleString('en')} steps of 0.001 s.`);
-  const [x, , angle, spin] = now.state, lean = Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle)));
-  if (mode !== 'stuck') set('status', held ? 'Holding the pole' : mode === 'ready' ? 'Ready. Press Start' : mode === 'paused' ? 'Paused'
-    : lean > 1 ? (on ? 'Fell over. Stand it up to try again' : 'Fell over') : !on ? 'Falling freely'
-    : lean < .02 && Math.abs(spin) < .05 && Math.abs(x) < .05 ? 'Balanced' : 'Correcting');
-  set('rule', on ? 'The motor can add energy, so the energy can go up or down while the controller is on. Turn the controller off to check the rule that energy never increases.'
-    : now.rise > 1e-6 ? `The energy rose by ${now.rise.toExponential(1)} J with the controller off, which should not happen.`
-    : 'The controller is off, so nothing adds energy except your shoves. The energy has not increased since you last touched anything.');
+  const side = (v, a, b) => v < 0 ? a : b, [x, , angle, spin] = now.state;
+  const tilt = Math.atan2(Math.sin(angle), Math.cos(angle)), lean = Math.abs(tilt), share = Math.abs(now.motor) / settings[14] * 100;
+  set('factLean', lean < .001 ? 'Not at all' : `${(lean * 180 / Math.PI).toFixed(1)}° ${side(tilt, 'left', 'right')}`);
+  set('factMotor', !on ? 'Is off' : held ? 'Is waiting' : lean > 1 ? 'Has given up' : share < 1 ? 'Is resting' : `Pushes ${side(now.motor, 'left', 'right')}, ${share.toFixed(0)}% power`);
+  set('factCart', Math.abs(x) < .01 ? 'In the middle' : `${Math.abs(x) < 1 ? (Math.abs(x) * 100).toFixed(0) + ' cm' : Math.abs(x).toFixed(1) + ' m'} ${side(x, 'left', 'right')}`);
+  if ($('more').open) {
+    set('leanNow', `${fixed(chart('leanChart', 'lean', '°', [-10, 10]), 1)}°`);
+    set('energyNow', `${fixed(chart('energyChart', 'energy', ' J', [0, 1]), 3)} J`);
+  }
+  set('clock', `Time in the simulation: ${now.time.toFixed(1)} s. Blood has worked out ${now.steps.toLocaleString('en')} steps of 0.001 s.`);
+  // A fallen pole can swing past the top, so it counts as caught again only once it is nearly upright and slow.
+  if (lean > 1) fell = true; else if (held || mode === 'ready' || (lean < .3 && Math.abs(spin) < 1)) fell = false;
+  if (mode !== 'stuck') set('status', held ? 'You are holding it. Let go and see if the motor can catch it.'
+    : mode === 'ready' ? 'Press Start, then push the cart or drag the red drop.'
+    : mode === 'paused' ? 'Paused. Press Resume to carry on.'
+    : fell ? (on ? 'It fell over. Press Stand it up to try again.' : 'With the motor off, nothing holds the pole up.')
+    : !on ? 'The motor is off, so the pole is falling.'
+    : lean < .02 && Math.abs(spin) < .05 && Math.abs(x) < .05 ? 'Balanced. Give it a push!' : 'The motor is catching the pole.');
+  set('rule', on ? 'The motor adds energy, so the total goes up and down while it is on. Turn the motor off to check a law of physics: without a motor, the energy never goes up.'
+    : now.rise > 1e-6 ? `The energy rose by ${now.rise.toExponential(1)} J with the motor off, which should not happen.`
+    : 'The motor is off, so only you can add energy. It has not gone up since you last touched anything, just as physics says.');
 }
 
 // The picture
@@ -461,7 +540,7 @@ function draw() {
   g.clearRect(0, 0, w, h);
   g.fillStyle = INK;
   g.fillRect(0, rail + 14, w, 4);
-  g.font = '13px "IBM Plex Mono",ui-monospace,monospace'; g.textAlign = 'center';
+  g.font = '14px "IBM Plex Sans",system-ui,sans-serif'; g.textAlign = 'center';
   const reach = w / 2 / scale;
   for (let m = Math.ceil((camera - reach) * 2); m <= (camera + reach) * 2; m++) {
     const px = w / 2 + (m / 2 - camera) * scale;
@@ -472,13 +551,18 @@ function draw() {
   g.fillStyle = INK;
   g.beginPath(); g.roundRect(cx - cw / 2, rail - 28, cw, 30, 7); g.fill();
   for (const d of [-26, 26]) { disc(cx + d, rail + 4, 10, INK); disc(cx + d, rail + 4, 4, DARK); }
-  const force = now.motor + now.shove;
-  if (Math.abs(force) > .15) {
-    const dir = Math.sign(force), from = cx + dir * (cw / 2 + 8), to = from + dir * Math.min(120, 8 + Math.abs(force) * 7);
-    g.strokeStyle = g.fillStyle = INK; g.lineWidth = 4; g.lineCap = 'butt';
-    g.beginPath(); g.moveTo(from, rail - 13); g.lineTo(to, rail - 13); g.stroke();
-    g.beginPath(); g.moveTo(to + dir * 12, rail - 13); g.lineTo(to, rail - 21); g.lineTo(to, rail - 5); g.fill();
-  }
+  const arrow = (force, y, name, color) => {
+    if (Math.abs(force) <= .15) return;
+    const dir = Math.sign(force), from = cx + dir * (cw / 2 + 8), to = from + dir * Math.min(110, 8 + Math.abs(force) * 7);
+    g.strokeStyle = g.fillStyle = color; g.lineWidth = 4; g.lineCap = 'butt';
+    g.beginPath(); g.moveTo(from, y); g.lineTo(to, y); g.stroke();
+    g.beginPath(); g.moveTo(to + dir * 12, y); g.lineTo(to, y - 8); g.lineTo(to, y + 8); g.fill();
+    g.textAlign = dir < 0 ? 'right' : 'left';
+    g.fillText(name, to + dir * 18, y + 5);
+  };
+  g.font = '600 15px "IBM Plex Sans",system-ui,sans-serif';
+  arrow(now.motor, rail - 5, 'motor', INK);
+  arrow(now.shove, rail - 27, 'you', '#ffb3bd');
   g.strokeStyle = RED; g.lineWidth = 8; g.lineCap = 'round';
   g.beginPath(); g.moveTo(cx, rail - 14); g.lineTo(bx, by); g.stroke();
   disc(cx, rail - 14, 5, DARK);
@@ -489,9 +573,11 @@ function draw() {
   g.fillStyle = RED;
   g.beginPath(); g.arc(0, 0, r, -Math.PI * .17, Math.PI * 1.17); g.lineTo(0, -r * 2.1); g.closePath(); g.fill();
   g.restore();
+  if (!dragged && (mode === 'ready' || mode === 'paused')) { g.fillStyle = INK; g.textAlign = 'left'; g.fillText('← drag me', bx + r + 10, by + 5); }
 }
 const resized = new ResizeObserver(() => { layLoop(); if (now) { draw(); numbers(); } });
 resized.observe(cv);
+$('more').addEventListener('toggle', wake);
 
 const hover = {};
 function chart(id, key, unit, floor) {
@@ -525,7 +611,7 @@ cv.addEventListener('pointerdown', e => {
   if (!now || !worker) return;
   const [px, py] = spot(e), { bx, by } = view();
   if (Math.hypot(px - bx, py - by) > 44) return;
-  held = true; cv.classList.add('held'); cv.setPointerCapture(e.pointerId);
+  held = dragged = true; cv.classList.add('held'); cv.setPointerCapture(e.pointerId);
   send({ do: 'hold', angle: now.state[2] });
 });
 cv.addEventListener('touchmove', e => { if (held) e.preventDefault(); }, { passive: false });

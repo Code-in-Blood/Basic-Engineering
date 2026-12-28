@@ -1,6 +1,6 @@
 # Balancing pendulum
 
-A cart that keeps a pole upright, simulated in [Blood](https://github.com/anomalyco/blood) and shown on a web page. The Blood code runs live while you watch: start, pause, reset or change the speed, shove the cart, drag the pole, and tune the controller and the physics.
+A cart that keeps a pole upright, simulated in [Blood](https://github.com/anomalyco/blood) and shown on a web page. The Blood code runs live while you watch: start, pause, reset or change the speed, push the cart, drag the pole, try ready-made experiments, and change the motor and the physics.
 
 **[Open it in your browser](https://code-in-blood.github.io/Basic-Engineering/balancing-pendulum/).** You can also download the `dist` folder and open `pendulum.html`. It needs no server and no Blood.
 

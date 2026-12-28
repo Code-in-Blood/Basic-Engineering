@@ -2,7 +2,7 @@
 
 A cart that keeps a pole upright, simulated in [Blood](https://github.com/anomalyco/blood) and shown on a web page. You can shove the cart, drag the pole, and tune the controller and the physics while it runs.
 
-**To try it, download `dist/pendulum.html` and open it in a browser.** It is one file and needs no server and no Blood.
+**[Open it in your browser](https://code-in-blood.github.io/Basic-Engineering/balancing-pendulum/).** You can also download `dist/pendulum.html` and open that. It is one file and needs no server and no Blood.
 
 ## What's in it
 

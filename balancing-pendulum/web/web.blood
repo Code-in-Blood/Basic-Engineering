@@ -1,17 +1,46 @@
 /// The functions the web page calls. The page owns the memory and passes pointers to it.
 namespace web
 
-/// Moves `s` forward by `steps` steps of a millisecond. `shove` is an extra push in newtons.
-/// Returns the motor's last push.
-@export("pendulum_run")
-pub fn run(mut s: physics.State, w: physics.World, g: controller.Gains, shove: f64, steps: u32) -> f64 {
-    let motor = 0.0
-    for _ in 0..steps {
-        motor = controller.push(s, g)
-        s = physics.step(s, w, motor + shove)
-    }
-    motor
+/// What the page shows besides the state itself, worked out from the state at one moment.
+@repr(C) @derive(Copy, Show)
+pub struct Readout {
+    /// The motor's push, in newtons.
+    pub motor: f64
+    /// The cart's acceleration, in metres per second squared.
+    pub cart_accel: f64
+    /// The pole's angular acceleration, in radians per second squared.
+    pub pole_accel: f64
+    /// Energy in the motion and in the pole's height, in joules.
+    pub motion: f64
+    pub height: f64
+    /// How fast the motor puts energy in and drag takes it out, in watts.
+    pub motor_power: f64
+    pub drag_loss: f64
 }
 
-@export("pendulum_energy")
-pub fn energy(s: physics.State, w: physics.World) -> f64 { physics.energy(s, w) }
+/// Moves `s` forward by `steps` steps of a millisecond. `shove` is an extra push in newtons.
+@export("pendulum_run")
+pub fn run(mut s: physics.State, w: physics.World, g: controller.Gains, shove: f64, steps: u32) {
+    for _ in 0..steps { s = physics.step(s, w, controller.push(s, g) + shove) }
+}
+
+/// Everything the page shows for the state `s`.
+pub fn readout(s: physics.State, w: physics.World, g: controller.Gains, shove: f64) -> Readout {
+    let motor = controller.push(s, g)
+    let change = physics.slope(s, w, motor + shove)
+    Readout {
+        motor
+        cart_accel: change.speed
+        pole_accel: change.spin
+        motion: physics.motion_energy(s, w)
+        height: physics.height_energy(s, w)
+        motor_power: motor * s.speed
+        drag_loss: physics.drag_loss(s, w)
+    }
+}
+
+/// Fills in `out` for the state `s`, without moving anything.
+@export("pendulum_read")
+pub fn read(mut out: Readout, s: physics.State, w: physics.World, g: controller.Gains, shove: f64) {
+    out = readout(s, w, g, shove)
+}

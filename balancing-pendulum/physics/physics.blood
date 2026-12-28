@@ -28,7 +28,7 @@ pub struct World {
 pub const STEP: f64 = 0.001
 
 /// How fast each part of the state changes when `force` pushes the cart.
-priv fn slope(s: State, w: World, force: f64) -> State {
+pub fn slope(s: State, w: World, force: f64) -> State {
     let (sin, cos) = std.f64.sin_cos(s.angle)
     let m = w.pole_mass
     let l = w.length
@@ -68,13 +68,24 @@ pub fn step(s: State, w: World, force: f64) -> State {
     }
 }
 
-/// Total energy in joules: 0 when the cart is still and the pole hangs straight down.
-pub fn energy(s: State, w: World) -> f64 {
+/// The energy in the motion, in joules.
+pub fn motion_energy(s: State, w: World) -> f64 {
     let m = w.pole_mass
     let l = w.length
-    let cos = std.f64.cos(s.angle)
-    let moving = 0.5 * (w.cart_mass + m) * s.speed * s.speed
-        + m * l * s.speed * s.spin * cos
+    0.5 * (w.cart_mass + m) * s.speed * s.speed
+        + m * l * s.speed * s.spin * std.f64.cos(s.angle)
         + 0.5 * m * l * l * s.spin * s.spin
-    moving + m * w.gravity * l * (1.0 + cos)
+}
+
+/// The energy stored in the height of the pole's mass, in joules: 0 when it hangs straight down.
+pub fn height_energy(s: State, w: World) -> f64 {
+    w.pole_mass * w.gravity * w.length * (1.0 + std.f64.cos(s.angle))
+}
+
+/// Total energy in joules: 0 when the cart is still and the pole hangs straight down.
+pub fn energy(s: State, w: World) -> f64 { motion_energy(s, w) + height_energy(s, w) }
+
+/// How fast drag takes energy out, in watts. Never negative while both drags are zero or more.
+pub fn drag_loss(s: State, w: World) -> f64 {
+    w.cart_drag * s.speed * s.speed + w.hinge_drag * s.spin * s.spin
 }

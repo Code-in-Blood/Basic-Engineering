@@ -1,29 +1,31 @@
-/// Joins `page/index.html` and `dist/pendulum.wasm` into `dist/pendulum.html`.
+/// Joins `page/index.html`, `page/worker.js` and `dist/pendulum.wasm` into `dist/pendulum.html`.
 namespace bundle
 
-/// The text in the page that stands in for the compiled simulator.
-const SLOT: str = "__PENDULUM_WASM__"
+/// The text in the page that stands in for the compiled simulator, and for the worker that runs it.
+const WASM: str = "__PENDULUM_WASM__"
+const WORKER: str = "__PENDULUM_WORKER__"
 
 @derive(Copy)
 struct NoSlot {}
 
-/// The page with the simulator written into it as base64 text.
-pub fn join(page: str, wasm: [u8]) -> str fails { NoSlot } {
-    if !page.contains(SLOT) { fail NoSlot {} }
-    page.replace(SLOT, std.enc.base64_str(wasm, .Standard))
+/// The page with the worker, and the simulator as base64 text, written into it.
+pub fn join(page: str, worker: str, wasm: [u8]) -> str fails { NoSlot } {
+    if !page.contains(WASM) || !page.contains(WORKER) { fail NoSlot {} }
+    page.replace(WORKER, worker).replace(WASM, std.enc.base64_str(wasm, .Standard))
 }
 
 pub fn main() needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, NoSlot } {
     let page = std.sys.Fs.read_text("page/index.html")?
+    let worker = std.sys.Fs.read_text("page/worker.js")?
     let wasm = std.sys.Fs.read("dist/pendulum.wasm")?
-    std.sys.write_text("dist/pendulum.html", join(page, wasm)?)?
+    std.sys.write_text("dist/pendulum.html", join(page, worker, wasm)?)?
     std.sys.Stdio.write_out("wrote dist/pendulum.html\n")?
 }
 
-test "the simulator goes into the page" {
-    assert join("a __PENDULUM_WASM__ b", [1, 2, 3])? == "a AQID b"
+test "the worker and the simulator go into the page" {
+    assert join("__PENDULUM_WORKER__ __PENDULUM_WASM__", "w", [1, 2, 3])? == "w AQID"
 }
 
-test "a page with no slot is an error" {
-    assert (try join("a", [1])).is_err()
+test "a page with a missing slot is an error" {
+    assert (try join("__PENDULUM_WASM__", "w", [1])).is_err()
 }

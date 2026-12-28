@@ -1,0 +1,33 @@
+/// Decides how hard to push the cart. This is the file to change when you try your own ideas.
+namespace controller
+
+/// How strongly the controller reacts. Each gain is newtons per unit of what it watches.
+@repr(C) @derive(Copy, Show)
+pub struct Gains {
+    /// Per radian of lean.
+    pub angle: f64
+    /// Per radian per second of lean speed.
+    pub spin: f64
+    /// Per metre away from the middle.
+    pub x: f64
+    /// Per metre per second of cart speed.
+    pub speed: f64
+    /// The strongest push the motor can give, in newtons.
+    pub max_force: f64
+}
+
+/// Past this lean, in radians, the controller gives up and the motor turns off.
+pub const GIVE_UP: f64 = 1.0
+
+/// The same angle, brought into -pi to pi.
+pub fn wrap(angle: f64) -> f64 {
+    std.f64.rem_euclid(angle + std.f64.PI, std.f64.TAU) - std.f64.PI
+}
+
+/// The push for this moment, in newtons. It has no `needs`, so it can only do math on its inputs.
+pub fn push(s: physics.State, g: Gains) -> f64 {
+    let lean = wrap(s.angle)
+    if lean.abs() > GIVE_UP { return 0.0 }
+    let want = g.angle * lean + g.spin * s.spin + g.x * s.x + g.speed * s.speed
+    want.clamp(-g.max_force, g.max_force)
+}

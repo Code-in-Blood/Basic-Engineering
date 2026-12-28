@@ -1,0 +1,6 @@
+/// Puts the page and the compiled simulator into one HTML file. Only this package may use files.
+Package {
+    name: "bundle"
+    entry: "bundle.main"
+    caps: [.Fs, .Stdio]
+}

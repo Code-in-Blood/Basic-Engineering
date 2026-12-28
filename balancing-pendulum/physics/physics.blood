@@ -1,0 +1,80 @@
+/// A pole on a cart: a point mass on a massless rod, hinged to a cart that slides on a track.
+namespace physics
+
+/// Where everything is and how fast it moves. `angle` is 0 when the pole points straight up, and
+/// positive when it leans toward positive `x`. Units are metres, radians and seconds.
+@repr(C) @derive(Copy, Eq, Show)
+pub struct State {
+    pub x: f64
+    pub speed: f64
+    pub angle: f64
+    pub spin: f64
+}
+
+/// The physical setup. The masses and `length` must be above zero.
+@repr(C) @derive(Copy, Show)
+pub struct World {
+    pub cart_mass: f64
+    pub pole_mass: f64
+    pub length: f64
+    pub gravity: f64
+    /// Drag on the cart, in newtons per (metre per second).
+    pub cart_drag: f64
+    /// Drag in the hinge, in newton metres per (radian per second).
+    pub hinge_drag: f64
+}
+
+/// Seconds per step.
+pub const STEP: f64 = 0.001
+
+/// How fast each part of the state changes when `force` pushes the cart.
+priv fn slope(s: State, w: World, force: f64) -> State {
+    let (sin, cos) = std.f64.sin_cos(s.angle)
+    let m = w.pole_mass
+    let l = w.length
+    let push = force - w.cart_drag * s.speed
+    let swing = m * l * s.spin * s.spin * sin
+    let lean = m * w.gravity * sin * cos
+    let hinge = w.hinge_drag * s.spin
+    let accel = (push + swing - lean + hinge * cos / l) / (w.cart_mass + m * sin * sin)
+    State {
+        x: s.speed
+        speed: accel
+        angle: s.spin
+        spin: (w.gravity * sin - accel * cos) / l - hinge / (m * l * l)
+    }
+}
+
+priv fn nudge(s: State, d: State, dt: f64) -> State {
+    State {
+        x: s.x + d.x * dt
+        speed: s.speed + d.speed * dt
+        angle: s.angle + d.angle * dt
+        spin: s.spin + d.spin * dt
+    }
+}
+
+/// One step of `STEP` seconds with a constant `force` (classic fourth-order Runge-Kutta).
+pub fn step(s: State, w: World, force: f64) -> State {
+    let a = slope(s, w, force)
+    let b = slope(nudge(s, a, STEP / 2.0), w, force)
+    let c = slope(nudge(s, b, STEP / 2.0), w, force)
+    let d = slope(nudge(s, c, STEP), w, force)
+    State {
+        x: s.x + (a.x + 2.0 * b.x + 2.0 * c.x + d.x) * STEP / 6.0
+        speed: s.speed + (a.speed + 2.0 * b.speed + 2.0 * c.speed + d.speed) * STEP / 6.0
+        angle: s.angle + (a.angle + 2.0 * b.angle + 2.0 * c.angle + d.angle) * STEP / 6.0
+        spin: s.spin + (a.spin + 2.0 * b.spin + 2.0 * c.spin + d.spin) * STEP / 6.0
+    }
+}
+
+/// Total energy in joules: 0 when the cart is still and the pole hangs straight down.
+pub fn energy(s: State, w: World) -> f64 {
+    let m = w.pole_mass
+    let l = w.length
+    let cos = std.f64.cos(s.angle)
+    let moving = 0.5 * (w.cart_mass + m) * s.speed * s.speed
+        + m * l * s.speed * s.spin * cos
+        + 0.5 * m * l * l * s.spin * s.spin
+    moving + m * w.gravity * l * (1.0 + cos)
+}

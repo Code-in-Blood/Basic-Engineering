@@ -1,0 +1,9 @@
+/// What the web page calls. Builds to WebAssembly with no imports.
+Package {
+    name: "web"
+    entry: "web.run"
+    caps: []
+    test_caps: []
+    deps: [Dep { name: "physics", caps: [] }, Dep { name: "controller", caps: [] }]
+    ffi: Ffi { symbols: ["pendulum_*"] }
+}

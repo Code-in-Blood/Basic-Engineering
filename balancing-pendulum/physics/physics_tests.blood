@@ -1,0 +1,86 @@
+namespace physics
+
+/// A number from `lo` to `hi`, drawn in 1000 even steps so failures shrink toward `lo`.
+priv fn between(mut t: std.Tape, lo: f64, hi: f64) -> f64 {
+    lo + (hi - lo) * t.pick(1001).to_f64() / 1000.0
+}
+
+priv fn any_world(mut t: std.Tape) -> World {
+    World {
+        cart_mass: between(mut t, 0.2, 5.0)
+        pole_mass: between(mut t, 0.05, 2.0)
+        length: between(mut t, 0.2, 2.0)
+        gravity: between(mut t, 0.0, 20.0)
+        cart_drag: between(mut t, 0.0, 2.0)
+        hinge_drag: between(mut t, 0.0, 0.1)
+    }
+}
+
+priv fn any_state(mut t: std.Tape) -> State {
+    State {
+        x: 0.0
+        speed: between(mut t, -3.0, 3.0)
+        angle: between(mut t, -3.14, 3.14)
+        spin: between(mut t, -6.0, 6.0)
+    }
+}
+
+/// Rounding and integration error allowed per step, in joules.
+const SLACK: f64 = 0.000000001
+
+test "with no push, energy never increases" (seed: u64, mut t: std.Tape) {
+    let w = any_world(mut t)
+    let s = any_state(mut t)
+    let before = energy(s, w)
+    for _ in 0..500 {
+        s = step(s, w, 0.0)
+        let now = energy(s, w)
+        assert now <= before + SLACK
+        before = now
+    }
+}
+
+test "with no push and no drag, energy stays the same" (seed: u64, mut t: std.Tape) {
+    let w = World { cart_drag: 0.0, hinge_drag: 0.0, ..any_world(mut t) }
+    let s = any_state(mut t)
+    let start = energy(s, w)
+    for _ in 0..500 { s = step(s, w, 0.0) }
+    // One part in a million: Runge-Kutta drifts a little when a light cart meets a fast, heavy pole.
+    assert (energy(s, w) - start).abs() <= 0.000001 * (1.0 + start)
+}
+
+test "energy changes by the work done, less what drag takes" (seed: u64, mut t: std.Tape) {
+    let w = any_world(mut t)
+    let s = any_state(mut t)
+    let force = between(mut t, -20.0, 20.0)
+    let next = step(s, w, force)
+    let speed = (s.speed + next.speed) / 2.0
+    let spin = (s.spin + next.spin) / 2.0
+    let power = force * speed - w.cart_drag * speed * speed - w.hinge_drag * spin * spin
+    assert (energy(next, w) - energy(s, w) - power * STEP).abs() < 0.0001
+}
+
+test "a mirrored start gives a mirrored path" (seed: u64, mut t: std.Tape) {
+    let w = any_world(mut t)
+    let a = any_state(mut t)
+    let b = State { x: -a.x, speed: -a.speed, angle: -a.angle, spin: -a.spin }
+    for _ in 0..200 {
+        a = step(a, w, 1.0)
+        b = step(b, w, -1.0)
+    }
+    assert (a.x + b.x).abs() < 0.000000001
+    assert (a.angle + b.angle).abs() < 0.000000001
+}
+
+test "a heavy cart gives the textbook pendulum period" {
+    let w = World { cart_mass: 1000000.0, pole_mass: 0.1, length: 1.0, gravity: 9.81, cart_drag: 0.0, hinge_drag: 0.0 }
+    // Released 0.01 rad from hanging: a quarter period later it passes the bottom.
+    let s = State { x: 0.0, speed: 0.0, angle: std.f64.PI - 0.01, spin: 0.0 }
+    let steps: u64 = 0
+    while s.angle < std.f64.PI {
+        s = step(s, w, 0.0)
+        steps += 1
+    }
+    let quarter = std.f64.PI / 2.0 / w.gravity.sqrt()
+    assert (steps.to_f64() * STEP - quarter).abs() < 0.002
+}

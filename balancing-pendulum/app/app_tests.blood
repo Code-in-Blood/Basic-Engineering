@@ -1,0 +1,129 @@
+namespace app
+
+fn click(mut a: App, msg: Msg) -> bool { say_to(mut a, msg, "") }
+fn say_to(mut a: App, msg: Msg, value: str) -> bool {
+    let c = web.Cmds.new<Msg>()
+    on(mut a, msg, web.Event.text(web.EVENT_CLICK, value), mut c)
+}
+/// Plays `count` frames of 16 ms.
+fn play(mut a: App, count: u32) {
+    let c = web.Cmds.new<Msg>()
+    for i in 0..count { let _ = notify(mut a, web.HOST_RAF.to_u32(), FRAME, "${i * 16},16,1,1280,900,0", mut c) }
+}
+fn page(a: App) -> str {
+    let v = web.View.new<Msg>()
+    draw(a, mut v)
+    v.render_html(.Static)
+}
+
+test "nothing moves until Start, and nothing moves while paused" {
+    let a = App.new()
+    play(mut a, 50)
+    assert a.sim.steps == 0
+    let _ = click(mut a, .Play)
+    play(mut a, 50)
+    assert a.sim.steps == 800
+    let _ = click(mut a, .Play)
+    play(mut a, 50)
+    assert a.sim.steps == 800
+}
+
+test "the speed changes how much time a frame covers, not the physics" {
+    let slow = App.new()
+    let fast = App.new()
+    let _ = click(mut slow, .Play)
+    let _ = click(mut fast, .Play)
+    let _ = say_to(mut slow, .Speed, "0.5")
+    let _ = say_to(mut fast, .Speed, "2")
+    play(mut slow, 200)
+    play(mut fast, 50)
+    assert slow.sim.steps == fast.sim.steps
+    assert slow.sim.state == fast.sim.state
+}
+
+test "the pole balances, falls without the motor, and stands up again" {
+    let a = App.new()
+    let _ = click(mut a, .Play)
+    play(mut a, 600)
+    assert status(a) == "Balanced. Give it a push!"
+    let _ = click(mut a, .Try(1))
+    play(mut a, 100)
+    assert a.fell && !a.sim.on
+    let _ = click(mut a, .Reset)
+    assert a.sim.state == START && a.sim.steps == 0
+    assert status(a) == "Press Start, then push the cart or drag the red drop."
+}
+
+test "every experiment does what its button says" {
+    for n in 0u32..6 {
+        let a = App.new()
+        let _ = click(mut a, .Try(n))
+        assert a.mode == .Running
+        play(mut a, 150)
+        // The pole falls without a motor and with a weak one, and stays up in the others.
+        assert a.fell == (n == 1 || n == 2)
+    }
+}
+
+test "dragging puts the drop under the pointer, wherever it goes" (seed: u64, mut t: std.Tape) {
+    let a = App.new()
+    a.stage = web.ResizeEvent { width: 800.0, height: 400.0, dpr: 1.0 }
+    let _ = say_to(mut a, .Grab, "44,44,0,0,88,88,1,1,0")
+    let see = scene(a)
+    let angle = t.pick(600).to_f64() / 100.0 - 3.0
+    let (sin, cos) = std.f64.sin_cos(angle)
+    let x = see.cart_x + sin * 100.0 - (see.drop_x - GRAB / 2.0)
+    let y = see.hinge_y - cos * 100.0 - (see.drop_y - GRAB / 2.0)
+    let _ = say_to(mut a, .Drag, "$x,$y,0,0,88,88,1,1,0")
+    assert (a.sim.state.angle - angle).abs() < 0.000001
+    let _ = click(mut a, .Drop)
+    assert !a.sim.held
+}
+
+test "settings survive a visit, and damaged ones are ignored" (seed: u64, mut t: std.Tape) {
+    let s = Sim.new()
+    for i in 0..SLIDERS.len() {
+        let places = ((SLIDERS[i].max - SLIDERS[i].min) / SLIDERS[i].step).to_u64()
+        set(mut s, SLIDERS[i].what, std.num.parse_f64(short(SLIDERS[i].min + t.pick(places).to_f64() * SLIDERS[i].step))?)
+    }
+    let back = Sim.new()
+    load(mut back, save(s))
+    assert save(back) == save(s)
+    load(mut back, "1 2 3")
+    load(mut back, "-5 8 3 4.5 20 0.6 0.2 1 9.81 0.1 0.002")
+    load(mut back, "NaN 8 3 4.5 20 0.6 0.2 1 9.81 0.1 0.002")
+    assert save(back) == save(s)
+}
+
+test "the energy check stays quiet, because the physics is right" {
+    let a = App.new()
+    let _ = click(mut a, .Try(1))
+    play(mut a, 600)
+    assert a.sim.rise < 0.000001
+}
+
+test "arrow keys push the cart, but not while using a slider" {
+    let a = App.new()
+    let c = web.Cmds.new<Msg>()
+    let _ = click(mut a, .Play)
+    let _ = notify(mut a, web.HOST_WINDOW_KEY.to_u32(), KEYS, "ArrowRight\tArrowRight\t0\t0\t0\t1\t1\tinput", mut c)
+    assert a.sim.shove_now() == 0.0
+    let _ = notify(mut a, web.HOST_WINDOW_KEY.to_u32(), KEYS, "ArrowRight\tArrowRight\t0\t0\t0\t0\t0\tbody", mut c)
+    assert a.sim.shove_now() == SHOVE
+}
+
+test "the page says what the simulation does" {
+    let a = App.new()
+    a.chart_width = 500.0
+    assert page(a).contains("11.5° right") && page(a).contains(">Start<")
+    let _ = click(mut a, .Play)
+    play(mut a, 20)
+    assert page(a).contains(">Pause<") && page(a).contains("320 steps") && page(a).contains("<polyline")
+}
+
+test "numbers read well" {
+    assert fixed(-0.04, 1) == "0.0"
+    assert fixed(-0.06, 1) == "-0.1"
+    assert short(9.81) == "9.81" && short(20.0) == "20" && short(0.0) == "0" && short(0.002) == "0.002"
+    assert thousands(999) == "999" && thousands(1234567) == "1,234,567"
+}

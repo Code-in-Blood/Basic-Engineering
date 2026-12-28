@@ -1,0 +1,128 @@
+/// The picture of the cart and pole.
+namespace app
+
+const INK: str = "#f4f2ee"
+const DARK: str = "#0a0a0a"
+const RED: str = "#dc1f3a"
+const PINK: str = "#ffb3bd"
+/// Codes for how text lines up and how a line ends.
+const LEFT: u8 = 0
+const CENTER: u8 = 1
+const RIGHT: u8 = 2
+const ROUND: u8 = 1
+const CART: f64 = 92.0
+/// The side of the invisible square that follows the drop, in pixels.
+pub const GRAB: f64 = 88.0
+
+/// Where things are in the picture, in pixels.
+@derive(Copy, Show)
+pub struct Scene {
+    pub scale: f64
+    pub rail: f64
+    pub cart_x: f64
+    pub hinge_y: f64
+    pub drop_x: f64
+    pub drop_y: f64
+}
+
+pub fn scene(a: App) -> Scene {
+    let length = a.sim.world.length
+    let scale = std.f64.min(a.stage.width / 3.4, (a.stage.height - 60.0) / (2.0 * length + 0.3))
+    let rail = a.stage.height - 34.0 - std.f64.max(0.0, length * scale - 20.0)
+    let cart_x = a.stage.width / 2.0 + (a.sim.state.x - a.camera) * scale
+    let hinge_y = rail - 14.0
+    let (sin, cos) = std.f64.sin_cos(a.sim.state.angle)
+    Scene { scale, rail, cart_x, hinge_y, drop_x: cart_x + sin * length * scale, drop_y: hinge_y - cos * length * scale }
+}
+
+fn px(v: f64) -> f32 { v.to_f32() }
+
+fn disc(mut d: web.Canvas2d, x: f64, y: f64, r: f64, color: str) {
+    d.fill_style(color)
+    d.begin_path()
+    d.arc(px(x), px(y), px(r), 0.0, 6.2831855, false)
+    d.fill()
+}
+
+/// A push on the cart, as an arrow with a name.
+fn arrow(mut d: web.Canvas2d, cart_x: f64, y: f64, force: f64, name: str, color: str) {
+    if force.abs() <= 0.15 { return }
+    let dir: f64 = if force < 0.0 { -1.0 } else { 1.0 }
+    let from = cart_x + dir * (CART / 2.0 + 8.0)
+    let to = from + dir * std.f64.min(110.0, 8.0 + force.abs() * 7.0)
+    d.fill_style(color)
+    d.fill_rect(px(std.f64.min(from, to)), px(y - 2.0), px((to - from).abs()), 4.0)
+    d.begin_path()
+    d.move_to(px(to + dir * 12.0), px(y))
+    d.line_to(px(to), px(y - 8.0))
+    d.line_to(px(to), px(y + 8.0))
+    d.fill()
+    d.text_align(if dir < 0.0 { RIGHT } else { LEFT })
+    d.fill_text(name, px(to + dir * 18.0), px(y + 5.0))
+}
+
+/// The drawing commands for this moment.
+pub fn picture(a: App) -> Vec<u8> {
+    let d = web.Canvas2d.new()
+    let see = scene(a)
+    let w = a.stage.width
+    d.size(px(w), px(a.stage.height), px(a.stage.dpr))
+    d.clear_rect(0.0, 0.0, px(w), px(a.stage.height))
+    if w <= 0.0 { return d.to_vec() }
+
+    // The rail, with a mark every half metre.
+    d.fill_style(INK)
+    d.fill_rect(0.0, px(see.rail + 14.0), px(w), 4.0)
+    d.font("14px \"IBM Plex Sans\",system-ui,sans-serif")
+    d.text_align(CENTER)
+    let reach = w / 2.0 / see.scale
+    let mark = std.f64.ceil((a.camera - reach) * 2.0)
+    while mark <= (a.camera + reach) * 2.0 {
+        let x = w / 2.0 + (mark / 2.0 - a.camera) * see.scale
+        let whole = std.f64.rem_euclid(mark, 2.0) < 0.5
+        d.fill_rect(px(x - 1.0), px(see.rail + 18.0), 2.0, if whole { 9.0 } else { 5.0 })
+        if whole { d.fill_text("${fixed(mark / 2.0, 0)} m", px(x), px(see.rail + 40.0)) }
+        mark += 1.0
+    }
+
+    // The cart.
+    d.begin_path()
+    d.round_rect(px(see.cart_x - CART / 2.0), px(see.rail - 28.0), px(CART), 30.0, 7.0)
+    d.fill()
+    for wheel in [-26.0f64, 26.0] {
+        disc(mut d, see.cart_x + wheel, see.rail + 4.0, 10.0, INK)
+        disc(mut d, see.cart_x + wheel, see.rail + 4.0, 4.0, DARK)
+    }
+    d.font("600 15px \"IBM Plex Sans\",system-ui,sans-serif")
+    arrow(mut d, see.cart_x, see.rail - 5.0, a.sim.read().motor, "motor", INK)
+    arrow(mut d, see.cart_x, see.rail - 27.0, a.sim.shove_now(), "you", PINK)
+
+    // The pole.
+    d.stroke_style(RED)
+    d.line_width(8.0)
+    d.line_cap(ROUND)
+    d.begin_path()
+    d.move_to(px(see.cart_x), px(see.hinge_y))
+    d.line_to(px(see.drop_x), px(see.drop_y))
+    d.stroke()
+    disc(mut d, see.cart_x, see.hinge_y, 5.0, DARK)
+
+    // The weight is a drop: its round part is centred on the weight, and its tip points away from the hinge.
+    let r = 11.0 + 9.0 * std.f64.cbrt(a.sim.world.pole_mass)
+    d.save()
+    d.translate(px(see.drop_x), px(see.drop_y))
+    d.rotate(px(a.sim.state.angle))
+    d.fill_style(RED)
+    d.begin_path()
+    d.arc(0.0, 0.0, px(r), px(-0.17 * std.f64.PI), px(1.17 * std.f64.PI), false)
+    d.line_to(0.0, px(-2.1 * r))
+    d.close_path()
+    d.fill()
+    d.restore()
+    if !a.dragged && !(a.mode is .Running) {
+        d.fill_style(INK)
+        d.text_align(LEFT)
+        d.fill_text("← drag me", px(see.drop_x + r + 10.0), px(see.drop_y + 5.0))
+    }
+    d.to_vec()
+}

@@ -1,0 +1,21 @@
+namespace bundle
+
+test "text goes in front of the last mark, and a missing mark is an error" {
+    assert insert("a </b> </b>", "</b>", "1")? == "a </b> 1</b>"
+    assert (try insert("a", "</b>", "1")).is_err()
+}
+
+test "code that was renamed is an error" {
+    assert definition("/// Doc\npub fn f() {\n    1\n}\npub fn g() {}\n", "pub fn f")? == "pub fn f() {\n    1\n}"
+    assert (try definition("pub fn f() {\n}\n", "pub fn old")).is_err()
+}
+
+test "colouring code keeps every character" {
+    let code = "for i in 0..500 { s = \"it's\" } // 0.5 done\n@export let x = 0.25"
+    let out = ""
+    for p in pieces(code) { out.push(p.text) }
+    assert out == code
+    assert pieces("0..5")[0].text == "0"
+    assert pieces("0.5")[0].kind == .Number
+    assert pieces("format")[0].kind == .Plain
+}

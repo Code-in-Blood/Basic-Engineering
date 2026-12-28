@@ -1,0 +1,100 @@
+/// The sliders and the ready-made experiments.
+namespace app
+
+@derive(Copy)
+pub enum Setting {
+    LeanGain, SpinGain, PlaceGain, SpeedGain, Strength
+    Length, TopMass, CartMass, Gravity, CartDrag, HingeDrag
+}
+
+pub struct Slider {
+    pub what: Setting
+    pub name: str
+    pub unit: str
+    pub min: f64
+    pub max: f64
+    pub step: f64
+}
+
+/// The first five are the motor's, the rest are the world's.
+pub const SLIDERS: [Slider; 11] = [
+    Slider { what: .LeanGain, name: "To leaning", unit: "N/rad", min: 0.0, max: 120.0, step: 1.0 },
+    Slider { what: .SpinGain, name: "To falling speed", unit: "N·s/rad", min: 0.0, max: 30.0, step: 0.5 },
+    Slider { what: .PlaceGain, name: "To being away from the middle", unit: "N/m", min: 0.0, max: 20.0, step: 0.5 },
+    Slider { what: .SpeedGain, name: "To cart speed", unit: "N·s/m", min: 0.0, max: 20.0, step: 0.5 },
+    Slider { what: .Strength, name: "Motor strength", unit: "N", min: 1.0, max: 60.0, step: 1.0 },
+    Slider { what: .Length, name: "Pole length", unit: "m", min: 0.2, max: 1.2, step: 0.05 },
+    Slider { what: .TopMass, name: "Weight on top", unit: "kg", min: 0.05, max: 2.0, step: 0.05 },
+    Slider { what: .CartMass, name: "Cart weight", unit: "kg", min: 0.2, max: 5.0, step: 0.1 },
+    Slider { what: .Gravity, name: "Gravity", unit: "m/s²", min: 0.0, max: 25.0, step: 0.01 },
+    Slider { what: .CartDrag, name: "Friction on the cart", unit: "N·s/m", min: 0.0, max: 2.0, step: 0.05 },
+    Slider { what: .HingeDrag, name: "Friction in the hinge", unit: "N·m·s/rad", min: 0.0, max: 0.1, step: 0.001 },
+]
+pub const MOTOR_SLIDERS: u64 = 5
+
+pub fn get(s: Sim, what: Setting) -> f64 {
+    match what {
+        .LeanGain => s.gains.angle, .SpinGain => s.gains.spin, .PlaceGain => s.gains.x
+        .SpeedGain => s.gains.speed, .Strength => s.gains.max_force
+        .Length => s.world.length, .TopMass => s.world.pole_mass, .CartMass => s.world.cart_mass
+        .Gravity => s.world.gravity, .CartDrag => s.world.cart_drag, .HingeDrag => s.world.hinge_drag
+    }
+}
+
+pub fn set(mut s: Sim, what: Setting, v: f64) {
+    match what {
+        .LeanGain => { s.gains.angle = v }, .SpinGain => { s.gains.spin = v }, .PlaceGain => { s.gains.x = v }
+        .SpeedGain => { s.gains.speed = v }, .Strength => { s.gains.max_force = v }
+        .Length => { s.world.length = v }, .TopMass => { s.world.pole_mass = v }, .CartMass => { s.world.cart_mass = v }
+        .Gravity => { s.world.gravity = v }, .CartDrag => { s.world.cart_drag = v }, .HingeDrag => { s.world.hinge_drag = v }
+    }
+    s.touched()
+}
+
+/// All the settings as text, for the browser to keep until the next visit.
+pub fn save(s: Sim) -> str {
+    let out = ""
+    for i in 0..SLIDERS.len() {
+        if i > 0 { out.push(" ") }
+        out.push(short(get(s, SLIDERS[i].what)))
+    }
+    out
+}
+
+/// Takes settings from `save`. Changes nothing unless every value is there and in range.
+pub fn load(mut s: Sim, text: str) {
+    let words = text.split(" ")
+    if words.len() != SLIDERS.len() { return }
+    for i in 0..SLIDERS.len() {
+        let v = std.num.parse_f64(words[i]) catch { std.Malformed { .. } => return }
+        if !(v >= SLIDERS[i].min && v <= SLIDERS[i].max) { return }
+    }
+    for i in 0..SLIDERS.len() { set(mut s, SLIDERS[i].what, std.num.parse_f64(words[i]) ?? 0.0) }
+}
+
+/// An experiment, and what to look for in it.
+pub struct Try { pub name: str, pub look: str }
+
+pub const TRIES: [Try; 6] = [
+    Try { name: "Normal", look: "The motor catches the pole. Push it and see." },
+    Try { name: "Switch the motor off", look: "Nothing holds the pole up, so it falls and swings." },
+    Try { name: "Weak motor", look: "It reacts correctly but cannot push hard enough." },
+    Try { name: "Shaky motor", look: "It reacts to the lean but hardly to the falling speed, so it wobbles." },
+    Try { name: "Short pole", look: "It falls faster, like a pencil on your finger." },
+    Try { name: "On the Moon", look: "Gravity is six times weaker, so falling is slow." },
+]
+
+/// Sets up experiment `n` and stands the pole up.
+pub fn set_up(mut s: Sim, n: u32) {
+    s.world = WORLD
+    s.gains = GAINS
+    s.on = n != 1
+    if n == 2 { s.gains.max_force = 2.0 }
+    if n == 3 { s.gains = controller.Gains { angle: 30.0, spin: 2.0, x: 1.0, speed: 2.0, max_force: 20.0 } }
+    if n == 4 { s.world.length = 0.25 }
+    if n == 5 { s.world.gravity = 1.62 }
+    s.stand()
+}
+
+/// Whether every setting is the one the page starts with.
+pub fn is_normal(s: Sim) -> bool { save(s) == save(Sim.new()) }

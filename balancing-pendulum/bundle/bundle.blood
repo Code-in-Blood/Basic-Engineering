@@ -1,25 +1,17 @@
 /// Builds the web pages: `dist/pendulum.html`, with the compiled simulator inside, and `dist/about.html`.
+/// Each page is one file that also works when it is opened from a folder.
 namespace bundle
-
-/// Text in a page that stands in for something else.
-const WASM: str = "__PENDULUM_WASM__"
-const WORKER: str = "__PENDULUM_WORKER__"
-const STYLE: str = "__STYLE__"
-/// `{{code FILE|FIRST LINE}}` stands in for the definition in FILE whose first line starts that way.
-const CODE: str = "{{code "
 
 /// The page doesn't have the text that `what` should replace, or the code it asks for doesn't exist.
 @derive(Show)
 pub struct Missing { what: str }
 
-/// Puts `with` where the page says `slot`.
-pub fn fill(page: str, slot: str, with: str) -> str fails { Missing } {
-    if !page.contains(slot) { fail Missing { what: slot.clone() } }
-    page.replace(slot, with)
-}
-
-pub fn escape_html(s: str) -> str {
-    s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+/// Puts `add` in front of the last place the page says `mark`.
+pub fn insert(page: str, mark: str, add: str) -> str fails { Missing } {
+    let parts = page.split(mark)
+    if parts.len() < 2 { fail Missing { what: mark.clone() } }
+    let end = page.len() - parts[parts.len() - 1].len() - mark.len()
+    "${page[0..end]}$add${page[end..]}"
 }
 
 /// The lines of `source` from the one that starts with `first` to the line that closes it.
@@ -33,44 +25,59 @@ pub fn definition(source: str, first: str) -> str fails { Missing } {
     fail Missing { what: first.clone() }
 }
 
-/// Replaces every `{{code FILE|FIRST LINE}}` with that code from this project, so the page can't show old code.
-pub fn with_code(page: str) -> str needs { std.sys.Fs } fails { Missing, std.sys.IoError, std.Malformed } {
-    let pieces = page.split(CODE)
-    let out = pieces[0].clone()
-    for i in 1..pieces.len() {
-        let end = pieces[i].find("}}") ?? fail Missing { what: "}}" }
-        let slot = pieces[i][0..end].clone()
-        let ask = slot.split("|")
-        if ask.len() != 2 { fail Missing { what: "FILE|FIRST LINE" } }
-        out.push(escape_html(definition(std.sys.Fs.read_text(ask[0])?, ask[1])?))
-        out.push(pieces[i][end + 2..])
+const ICON: str = r#"<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23dc1f3a' d='M16 1 25 15a11 11 0 1 1-18 0Z'/%3E%3C/svg%3E">"#
+const FONTS: str = "https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap"
+
+/// What both pages have in their head: the look, the fonts and the icon.
+fn finish(title: str, about: str, search: str, css: str, v: web.View<web.NoMsg>) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, Missing } {
+    let head = web.Head.new(title)
+    head.description = about.clone()
+    head.color_scheme = "dark"
+    head.meta("claude:search", search)
+    head.stylesheet(FONTS)
+    head.style(std.sys.Fs.read_text("page/style.css")?)
+    head.style(std.sys.Fs.read_text(css)?)
+    let page = web.Document.from_view(move head, v)
+    // The scripts go into the page itself, so it stays one file.
+    page.runtime_src = ""
+    insert(page.render(), "</head>", ICON)?
+}
+
+fn simulator() -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, Missing } {
+    let wasm = std.enc.base64_str(std.sys.Fs.read("dist/pendulum.wasm")?, .Standard)
+    let v = web.View.new<web.NoMsg>()
+    app.site_links(mut v, "pendulum.html")
+    v.header { v =>
+        v.h1 { v => v.text("Balancing pendulum") }
+        v.p { v => v.text("A motor keeps this pole upright, the way you balance a broom on your hand. Can you knock it over?") }
     }
-    out
+    v.main_el { v =>
+        let spec = web.IslandSpec { name: "pendulum", src: "data:application/wasm;base64,$wasm", trigger: .Load }
+        v.island_of<web.NoMsg, app.App, app.Msg>(spec, app.first, app.draw)
+    }
+    let page = finish(
+        "Balancing pendulum"
+        "A motor keeps a pole upright, live in your browser. Try to knock it over."
+        "A live balancing pendulum: a motor on a cart keeps a pole upright, like a broom on a hand. The visitor presses Start, pushes the cart, drags the pole and tries one-click experiments such as a weak motor or the Moon. A diagram shows how the motor decides, and all numbers, charts and settings open below. Black page with blood red accents."
+        "page/simulator.css"
+        v
+    )?
+    for file in ["page/blood-web/blood-canvas2d.min.js", "page/blood-web/blood-dom.min.js"] {
+        page = insert(page, "</body>", "<script type=\"module\">${std.sys.Fs.read_text(file)?}</script>\n")?
+    }
+    page
 }
 
 pub fn main() needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, Missing } {
-    let style = std.sys.Fs.read_text("page/style.css")?
-    let wasm = std.enc.base64_str(std.sys.Fs.read("dist/pendulum.wasm")?, .Standard)
-    let page = fill(std.sys.Fs.read_text("page/index.html")?, STYLE, style)?
-    page = fill(page, WORKER, std.sys.Fs.read_text("page/worker.js")?)?
-    std.sys.write_text("dist/pendulum.html", fill(page, WASM, wasm)?)?
-    let about = fill(std.sys.Fs.read_text("page/about.html")?, STYLE, style)?
-    std.sys.write_text("dist/about.html", with_code(about)?)?
+    std.sys.write_text("dist/pendulum.html", simulator()?)?
+    let v = web.View.new<web.NoMsg>()
+    draw_about(mut v)?
+    std.sys.write_text("dist/about.html", finish(
+        "About the pendulum"
+        "How the balancing pendulum works, with its Blood code."
+        "Explains the balancing pendulum simulator: excerpts of its Blood source code with notes, and a comparison table with Gymnasium's CartPole, MuJoCo and Matter.js. Black page with blood red accents and code blocks."
+        "page/about.css"
+        v
+    )?)?
     std.sys.Stdio.write_out("wrote dist/pendulum.html and dist/about.html\n")?
-}
-
-test "a slot is filled, and a missing slot is an error" {
-    assert fill("a X b", "X", "1")? == "a 1 b"
-    assert (try fill("a b", "X", "1")).is_err()
-}
-
-test "code comes from the file, ready for a web page" {
-    provide { std.sys.MemFs } {
-        std.sys.write_text("m.blood", "/// Doc\npub fn f() -> bool {\n    1 < 2\n}\npub fn g() {}\n")?
-        assert with_code("<pre>{{code m.blood|pub fn f}}</pre>!")? == "<pre>pub fn f() -&gt; bool {\n    1 &lt; 2\n}</pre>!"
-    }
-}
-
-test "code that was renamed is an error" {
-    assert (try definition("pub fn f() {\n}\n", "pub fn old")).is_err()
 }

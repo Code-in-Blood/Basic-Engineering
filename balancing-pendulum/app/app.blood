@@ -1,0 +1,231 @@
+/// The page's state, and what each button, drag, key and frame does to it.
+namespace app
+
+@derive(Copy, Eq, Show)
+pub enum Mode { Ready, Running, Paused }
+
+/// One point of the charts.
+@derive(Copy)
+pub struct Sample { pub time: f64, pub lean: f64, pub energy: f64 }
+
+pub struct App {
+    pub sim: Sim
+    pub mode: Mode
+    /// Simulated seconds for each real second.
+    pub speed: f64
+    /// The chosen experiment, or -1 after the visitor changes something.
+    pub chosen: i32
+    /// Whether the visitor has dragged the pole yet, and whether it has fallen.
+    pub dragged: bool
+    pub fell: bool
+    /// The place on the rail at the middle of the picture, in metres.
+    pub camera: f64
+    pub trail: Vec<Sample>
+    /// The chart under the pointer, or -1, and how far across it the pointer is.
+    pub hover: i32
+    pub hover_x: f64
+    /// Sizes the browser has reported, in pixels.
+    pub stage: web.ResizeEvent
+    pub loop_width: f64
+    pub chart_width: f64
+    pub window_width: f64
+    /// Whether a frame is on its way, and when the text last changed.
+    framing: bool
+    text_at: f64
+}
+
+@derive(Copy, Eq, Show)
+pub enum Msg {
+    Play, Reset, PushLeft, PushRight, Stand, Motor, Speed
+    Try(u32), Slide(u32)
+    Grab, Drag, Drop
+    Hover(u32), Leave
+}
+
+const KEY: str = "pendulum-settings"
+/// Which request an answer from the browser belongs to.
+const FRAME: u32 = 1
+const SAVED: u32 = 2
+const STAGE: u32 = 3
+const LOOP: u32 = 4
+const CHART: u32 = 5
+const KEYS: u32 = 6
+const FONTS: u32 = 7
+
+/// How many seconds the charts show, and the time between two of their points.
+pub const SPAN: f64 = 10.0
+const SAMPLE: f64 = 0.016
+
+pub fn App.new() -> App {
+    let a = App {
+        sim: Sim.new(), mode: .Ready, speed: 1.0, chosen: 0, dragged: false, fell: false, camera: 0.0, trail: []
+        hover: -1, hover_x: 0.0
+        stage: web.ResizeEvent { width: 0.0, height: 0.0, dpr: 1.0 }
+        loop_width: 1200.0, chart_width: 0.0, window_width: 1280.0, framing: false, text_at: 0.0
+    }
+    a.sample()
+    a
+}
+
+/// Asks the browser for what the page needs to know from the start.
+pub fn begin(mut a: App, mut c: web.Cmds<Msg>) {
+    c.storage_get(SAVED, KEY)
+    c.observe_resize(STAGE, "#stage")
+    c.observe_resize(LOOP, "#loop")
+    c.observe_resize(CHART, "#leanChart")
+    c.subscribe(KEYS, "keydown")
+    c.fonts_ready(FONTS)
+    a.wake(mut c)
+}
+
+/// Asks for one frame. A paused page asks for none, and the browser gives none to a hidden tab.
+fn App.wake(mut a: App, mut c: web.Cmds<Msg>) {
+    if a.framing { return }
+    a.framing = true
+    c.raf(FRAME)
+}
+
+fn App.sample(mut a: App) {
+    let time = a.sim.seconds()
+    let n = a.trail.len()
+    if n > 0 && time - a.trail[n - 1].time < SAMPLE { return }
+    a.trail.push(Sample { time, lean: degrees(a.sim.state.angle), energy: physics.energy(a.sim.state, a.sim.world) })
+    let old: u64 = 0
+    while a.trail[old].time < time - SPAN { old += 1 }
+    // Dropped in batches, so a long run doesn't move the whole list every frame.
+    if old > 100 { a.trail = a.trail[old..].to_vec() }
+}
+
+fn App.stand(mut a: App) {
+    a.sim.stand()
+    a.camera = 0.0
+    a.fell = false
+    a.trail.clear()
+    a.sample()
+}
+
+fn App.push(mut a: App, force: f64) {
+    if a.mode is .Running { a.sim.push(force) }
+}
+
+/// What a button, slider or drag does. Every one of them can change the text.
+pub fn on(mut a: App, move msg: Msg, ev: web.Event, mut c: web.Cmds<Msg>) -> bool {
+    match msg {
+        .Play => { a.mode = if a.mode is .Running { .Paused } else { .Running } }
+        .Reset => {
+            a.mode = .Ready
+            a.sim.steps = 0
+            a.trail.clear()
+            a.stand()
+        }
+        .PushLeft => a.push(-SHOVE)
+        .PushRight => a.push(SHOVE)
+        .Stand => a.stand()
+        .Motor => {
+            a.sim.on = !a.sim.on
+            a.sim.touched()
+            a.chosen = -1
+        }
+        .Speed => { a.speed = std.num.parse_f64(ev.value) ?? 1.0 }
+        .Try(n) => {
+            set_up(mut a.sim, n)
+            a.stand()
+            a.chosen = n.to_i32()
+            a.mode = .Running
+            c.storage_set(KEY, save(a.sim))
+            // On a small screen the picture is above the buttons, out of sight.
+            if a.window_width <= 1000.0 { c.scroll_to_sel("#status", false) }
+        }
+        .Slide(i) => {
+            let v = std.num.parse_f64(ev.value) catch { std.Malformed { .. } => return false }
+            set(mut a.sim, SLIDERS[i.to_u64()].what, v)
+            a.chosen = -1
+            c.storage_set(KEY, save(a.sim))
+        }
+        .Grab => {
+            let p = web.PointerEvent.parse(ev.value)
+            c.pointer_capture_sel("#grab", p.pointer_id, true)
+            c.prevent_default()
+            a.dragged = true
+            a.sim.hold(a.sim.state.angle)
+        }
+        .Drag => {
+            if !a.sim.held { return false }
+            let p = web.PointerEvent.parse(ev.value)
+            let see = scene(a)
+            // The browser measures from the corner of the handle, which sits on the drop.
+            let x = see.drop_x - GRAB / 2.0 + p.x
+            let y = see.drop_y - GRAB / 2.0 + p.y
+            a.sim.hold(std.f64.atan2(x - see.cart_x, see.hinge_y - y))
+            place_grab(a, mut c)
+        }
+        .Drop => {
+            if !a.sim.held { return false }
+            a.sim.drop()
+        }
+        .Hover(i) => {
+            a.hover = i.to_i32()
+            a.hover_x = web.PointerEvent.parse(ev.value).x
+        }
+        .Leave => { a.hover = -1 }
+    }
+    a.wake(mut c)
+    true
+}
+
+/// What the browser tells the page. Returns whether the text should change now.
+pub fn notify(mut a: App, kind: u32, request: u32, payload: str, mut c: web.Cmds<Msg>) -> bool {
+    match web.HostEvent.decode(kind, request, payload) {
+        .Frame(_, f) => return a.frame(f, mut c)
+        .Storage(_, text) => {
+            load(mut a.sim, text)
+            a.chosen = if is_normal(a.sim) { 0 } else { -1 }
+        }
+        .Resize(STAGE, size) => { a.stage = size }
+        .Resize(LOOP, size) => { if size.width > 0.0 { a.loop_width = size.width } }
+        // Zero while the numbers are closed.
+        .Resize(_, size) => { a.chart_width = size.width }
+        .WindowKey(_, key) => {
+            if key.in_editable || key.mods & 14 != 0 { return false }
+            if key.key == "ArrowLeft" { a.push(-SHOVE) } else if key.key == "ArrowRight" { a.push(SHOVE) } else { return false }
+            c.prevent_default()
+        }
+        .FontsReady(_) => {}
+        _ => return false
+    }
+    a.wake(mut c)
+    true
+}
+
+/// One frame: move the simulation by the time that has passed, and draw it.
+fn App.frame(mut a: App, f: web.FrameEvent, mut c: web.Cmds<Msg>) -> bool {
+    a.framing = false
+    a.window_width = f.vw
+    // After a stall, carry on from here instead of racing to catch up.
+    let dt = std.f64.min(f.dt_ms, 50.0)
+    let running = a.mode is .Running
+    if running && !a.sim.held {
+        a.sim.advance(dt * a.speed)
+        a.sample()
+        let x = a.sim.state.x
+        if x.abs() < 0.9 { a.camera -= a.camera * std.f64.min(1.0, dt / 800.0) }
+    }
+    a.camera = a.camera.clamp(a.sim.state.x - 0.9, a.sim.state.x + 0.9)
+    // A fallen pole can swing past the top, so it counts as caught only once it is nearly upright and slow.
+    let lean = tilt(a.sim).abs()
+    if lean > controller.GIVE_UP { a.fell = true }
+    if a.sim.held || (lean < 0.3 && a.sim.state.spin.abs() < 1.0) { a.fell = false }
+    c.canvas2d_owned("#stage", picture(a))
+    place_grab(a, mut c)
+    if running { a.wake(mut c) }
+    // Text that changes 60 times a second can't be read.
+    if running && f.now_ms - a.text_at < 60.0 { return false }
+    a.text_at = f.now_ms
+    true
+}
+
+/// Moves the invisible handle onto the drop.
+fn place_grab(a: App, mut c: web.Cmds<Msg>) {
+    let see = scene(a)
+    c.set_style_sel("#grab", "transform", "translate(${fixed(see.drop_x - GRAB / 2.0, 1)}px,${fixed(see.drop_y - GRAB / 2.0, 1)}px)")
+}

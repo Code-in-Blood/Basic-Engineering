@@ -1,0 +1,106 @@
+/// The running simulation: the cart and pole, and everything a visitor can do to them.
+namespace app
+
+/// Where the cart and pole start: in the middle, leaning a little to the right.
+pub const START: physics.State = physics.State { x: 0.0, speed: 0.0, angle: 0.2, spin: 0.0 }
+pub const WORLD: physics.World = physics.World {
+    cart_mass: 1.0, pole_mass: 0.2, length: 0.6, gravity: 9.81, cart_drag: 0.1, hinge_drag: 0.002
+}
+pub const GAINS: controller.Gains = controller.Gains { angle: 40.0, spin: 8.0, x: 3.0, speed: 4.5, max_force: 20.0 }
+
+/// How hard a visitor's push is, in newtons, and how long it lasts, in steps of a millisecond.
+pub const SHOVE: f64 = 8.0
+const SHOVE_STEPS: u32 = 100
+
+pub struct Sim {
+    pub state: physics.State
+    pub world: physics.World
+    pub gains: controller.Gains
+    /// Whether the motor is on, and whether the visitor is holding the pole.
+    pub on: bool
+    pub held: bool
+    pub steps: u64
+    /// The visitor's push and how many steps of it are left.
+    shove: f64
+    shove_left: u32
+    /// Time asked for but not yet simulated: less than one step.
+    owed: f64
+    /// The energy check: the lowest energy since the last touch, and the biggest rise above it.
+    low: Option<f64>
+    pub rise: f64
+}
+
+pub fn Sim.new() -> Sim {
+    Sim {
+        state: START, world: WORLD, gains: GAINS, on: true, held: false, steps: 0
+        shove: 0.0, shove_left: 0, owed: 0.0, low: .None, rise: 0.0
+    }
+}
+
+/// The gains the motor really has: none of its strength while it is off or waiting.
+pub fn Sim.live_gains(s: Sim) -> controller.Gains {
+    if s.on && !s.held { s.gains } else { controller.Gains { max_force: 0.0, ..s.gains } }
+}
+
+/// The visitor's push right now, in newtons.
+pub fn Sim.shove_now(s: Sim) -> f64 { if s.shove_left > 0 { s.shove } else { 0.0 } }
+
+pub fn Sim.read(s: Sim) -> Readout { readout(s.state, s.world, s.live_gains(), s.shove_now()) }
+
+pub fn Sim.seconds(s: Sim) -> f64 { s.steps.to_f64() * physics.STEP }
+
+/// Anything a visitor changes starts the energy check again.
+pub fn Sim.touched(mut s: Sim) {
+    s.low = .None
+    s.rise = 0.0
+}
+
+pub fn Sim.push(mut s: Sim, force: f64) {
+    s.shove = force
+    s.shove_left = SHOVE_STEPS
+    s.touched()
+}
+
+/// Keeps the pole at `angle` until `drop`.
+pub fn Sim.hold(mut s: Sim, angle: f64) {
+    s.held = true
+    s.state = physics.State { x: s.state.x, speed: 0.0, angle, spin: 0.0 }
+    s.shove_left = 0
+    s.touched()
+}
+
+pub fn Sim.drop(mut s: Sim) {
+    s.held = false
+    s.touched()
+}
+
+/// Puts the cart and pole back where they start.
+pub fn Sim.stand(mut s: Sim) {
+    s.state = START
+    s.shove_left = 0
+    s.owed = 0.0
+    s.touched()
+}
+
+/// Moves the simulation on by `ms` milliseconds, in whole steps. What is left over waits for the next call.
+pub fn Sim.advance(mut s: Sim, ms: f64) {
+    if s.held { return }
+    s.owed += ms
+    let left = s.owed.to_u32()
+    s.owed -= left.to_f64()
+    s.steps += left.to_u64()
+    let gains = s.live_gains()
+    let pushed = if left < s.shove_left { left } else { s.shove_left }
+    if pushed > 0 {
+        run(mut s.state, s.world, gains, s.shove, pushed)
+        s.shove_left -= pushed
+        s.touched()
+    }
+    run(mut s.state, s.world, gains, 0.0, left - pushed)
+    if !s.on && s.shove_left == 0 {
+        let energy = physics.energy(s.state, s.world)
+        let low = std.f64.min(s.low ?? energy, energy)
+        s.low = .Some(low)
+        s.rise = std.f64.max(s.rise, energy - low)
+    }
+}

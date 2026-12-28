@@ -1,8 +1,8 @@
-/// The functions the web page calls. The page owns the memory and passes pointers to it.
-namespace web
+/// Runs the simulation, and works out what the page shows about it.
+namespace app
 
 /// What the page shows besides the state itself, worked out from the state at one moment.
-@repr(C) @derive(Show)
+@derive(Show)
 pub struct Readout {
     /// The motor's push, in newtons.
     pub motor: f64
@@ -24,7 +24,6 @@ pub struct Readout {
 }
 
 /// Moves `s` forward by `steps` steps of a millisecond. `shove` is an extra push in newtons.
-@export("pendulum_run")
 pub fn run(mut s: physics.State, w: physics.World, g: controller.Gains, shove: f64, steps: u32) {
     for _ in 0..steps { s = physics.step(s, w, controller.push(s, g) + shove) }
 }
@@ -47,10 +46,4 @@ pub fn readout(s: physics.State, w: physics.World, g: controller.Gains, shove: f
         from_x: parts.x
         from_speed: parts.speed
     }
-}
-
-/// Fills in `out` for the state `s`, without moving anything.
-@export("pendulum_read")
-pub fn read(mut out: Readout, s: physics.State, w: physics.World, g: controller.Gains, shove: f64) {
-    out = readout(s, w, g, shove)
 }

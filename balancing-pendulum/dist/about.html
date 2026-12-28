@@ -1,14 +1,14 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>About the pendulum</title>
-<meta name="claude:search" content="Explains the balancing pendulum simulator: excerpts of its Blood source code with notes, and a comparison table with Gymnasium's CartPole, MuJoCo and Matter.js. Black page with blood red accents and code blocks.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23dc1f3a' d='M16 1 25 15a11 11 0 1 1-18 0Z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap">
-<style>
-/* Shared by both pages. The look follows blood-lang.org: black, blood red, and a poster title. */
+<meta name="description" content="How the balancing pendulum works, with its Blood code.">
+<meta name="color-scheme" content="dark">
+<meta name="claude:search" content="Explains the balancing pendulum simulator: excerpts of its Blood source code with notes, and a comparison table with Gymnasium&#39;s CartPole, MuJoCo and Matter.js. Black page with blood red accents and code blocks.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&amp;family=IBM+Plex+Mono:wght@400;600&amp;family=IBM+Plex+Sans:wght@400;600&amp;display=swap">
+<style>@view-transition{navigation:auto}/* Shared by both pages. The look follows blood-lang.org: black, blood red, and a poster title. */
 :root{color-scheme:dark;--bg:#0a0a0a;--panel:#151313;--ink:#f4f2ee;--soft:#b3aea6;--line:#393533;--red:#dc1f3a;--bright:#ff4f63}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:24px}
@@ -22,7 +22,7 @@ h2{font:400 28px/1.2 Anton,Impact,"Arial Narrow Bold",sans-serif;letter-spacing:
 p{margin:0 0 12px;color:var(--soft);max-width:68ch}
 main a{color:var(--bright)}
 :focus-visible{outline:3px solid var(--ink);outline-offset:2px}
-
+/* The About page. */
 header{padding-top:28px}
 header p{margin:16px 0 0;color:var(--ink);font-size:20px}
 main{padding-block:40px 56px;display:grid;gap:48px}
@@ -43,107 +43,57 @@ td{color:var(--soft)}td:nth-child(2){color:var(--ink)}
 @media(max-width:900px){.bit{grid-template-columns:minmax(0,1fr)}
 thead{display:none}tr,tbody th,td{display:block}tr{border-top:3px solid var(--red);padding-block:12px}tbody th{font-size:18px}th,td{border:0;padding:4px 0}td::before{content:attr(data-l);display:block;color:var(--bright);font-weight:600;font-size:14px}}
 </style>
-</head>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23dc1f3a' d='M16 1 25 15a11 11 0 1 1-18 0Z'/%3E%3C/svg%3E"></head>
 <body>
-<nav aria-label="Main">
-  <a href="pendulum.html">Simulator</a>
-  <a href="about.html" aria-current="page">About</a>
-  <a href="https://blood-lang.org/">Blood language</a>
-  <a href="https://code-in-blood.github.io/Tutorial-in-Blood/chapters/00-setup/">Blood tutorial</a>
-  <a href="https://github.com/Code-in-Blood/Basic-Engineering/tree/main/balancing-pendulum">Source code</a>
-</nav>
-<header>
-  <h1>About</h1>
-  <p>Balancing a pole on a moving cart is a classic engineering puzzle. The same idea helps keep a self-balancing scooter upright and a rocket pointing up.</p>
-</header>
-<main>
-<section>
-  <h2>What is running?</h2>
-  <p>A program written in <a href="https://blood-lang.org/">Blood</a>, a new programming language. It works out how the cart and pole move, and how hard the motor should push. It runs inside your browser, not on a server. JavaScript draws the picture and passes on your clicks.</p>
-  <p>New to Blood? <a href="https://code-in-blood.github.io/Tutorial-in-Blood/chapters/00-setup/">Start the tutorial at chapter 0</a>.</p>
-</section>
-<section>
-  <h2>A look at the code</h2>
-  <p>You don't need to read code to follow this. Each piece has a short note on what it does. The code is copied from the simulator itself.</p>
-  <div class="bit"><div><h3>How hard should the motor push?</h3><p>This is the whole recipe. It adds up four reactions and stays within the strength of the motor. If the pole leans more than 57°, it gives up.</p><small>controller/controller.blood</small></div><pre><code>pub fn push(s: physics.State, g: Gains) -&gt; f64 {
-    if wrap(s.angle).abs() &gt; GIVE_UP { return 0.0 }
-    let p = parts(s, g)
-    let want = p.angle + p.spin + p.x + p.speed
+<nav aria-label="Main"><a href="pendulum.html">Simulator</a><a href="about.html" aria-current="page">About</a><a href="https://blood-lang.org/">Blood language</a><a href="https://code-in-blood.github.io/Tutorial-in-Blood/chapters/00-setup/">Blood tutorial</a><a href="https://github.com/Code-in-Blood/Basic-Engineering/tree/main/balancing-pendulum">Source code</a></nav><header><h1>About</h1><p>Balancing a pole on a moving cart is a classic engineering puzzle. The same idea helps keep a self-balancing scooter upright and a rocket pointing up.</p></header><main><section><h2>What is running?</h2><p>A program written in <a href="https://blood-lang.org/">Blood</a>, a new programming language. It works out how the cart and pole move and how hard the motor should push. It also draws the picture, writes the text and answers the buttons. It runs inside your browser, not on a server.</p><p>A Blood program can&#39;t reach a web page by itself, so a ready-made script from <a href="https://github.com/anomalyco/blood-web">blood-web</a> passes its instructions to the browser. The colours and layout are CSS, the usual language for that.</p><p>New to Blood? <a href="https://code-in-blood.github.io/Tutorial-in-Blood/chapters/00-setup/">Start the tutorial at chapter 0</a>.</p></section><section><h2>A look at the code</h2><p>You don&#39;t need to read code to follow this. Each piece has a short note on what it does. The code is copied from the simulator itself.</p><div class="bit"><div><h3>How hard should the motor push?</h3><p>This is the whole recipe. It adds up four reactions and stays within the strength of the motor. If the pole leans more than 57°, it gives up.</p><small>controller/controller.blood</small></div><pre><code><span class="k">pub</span> <span class="k">fn</span> push(s: physics.State, g: Gains) -&gt; f64 {
+    <span class="k">if</span> wrap(s.angle).abs() &gt; GIVE_UP { <span class="k">return</span> <span class="n">0.0</span> }
+    <span class="k">let</span> p = parts(s, g)
+    <span class="k">let</span> want = p.angle + p.spin + p.x + p.speed
     want.clamp(-g.max_force, g.max_force)
-}</code></pre></div>
-  <div class="bit"><div><h3>How do the cart and pole move?</h3><p>These are Newton's laws for a weight on a light rod, hinged to a cart. The simulator uses them to move everything forward by a thousandth of a second at a time.</p><small>physics/physics.blood</small></div><pre><code>pub fn slope(s: State, w: World, force: f64) -&gt; State {
-    let (sin, cos) = std.f64.sin_cos(s.angle)
-    let m = w.pole_mass
-    let l = w.length
-    let push = force - w.cart_drag * s.speed
-    let swing = m * l * s.spin * s.spin * sin
-    let lean = m * w.gravity * sin * cos
-    let hinge = w.hinge_drag * s.spin
-    let accel = (push + swing - lean + hinge * cos / l) / (w.cart_mass + m * sin * sin)
+}</code></pre></div><div class="bit"><div><h3>How do the cart and pole move?</h3><p>These are Newton&#39;s laws for a weight on a light rod, hinged to a cart. The simulator uses them to move everything forward by a thousandth of a second at a time.</p><small>physics/physics.blood</small></div><pre><code><span class="k">pub</span> <span class="k">fn</span> slope(s: State, w: World, force: f64) -&gt; State {
+    <span class="k">let</span> (sin, cos) = std.f64.sin_cos(s.angle)
+    <span class="k">let</span> m = w.pole_mass
+    <span class="k">let</span> l = w.length
+    <span class="k">let</span> push = force - w.cart_drag * s.speed
+    <span class="k">let</span> swing = m * l * s.spin * s.spin * sin
+    <span class="k">let</span> lean = m * w.gravity * sin * cos
+    <span class="k">let</span> hinge = w.hinge_drag * s.spin
+    <span class="k">let</span> accel = (push + swing - lean + hinge * cos / l) / (w.cart_mass + m * sin * sin)
     State {
         x: s.speed
         speed: accel
         angle: s.spin
         spin: (w.gravity * sin - accel * cos) / l - hinge / (m * l * l)
     }
-}</code></pre></div>
-  <div class="bit"><div><h3>Does it obey the laws of physics?</h3><p>Without a motor, energy can only be lost. Blood makes up thousands of different carts, poles and worlds and checks that rule in each one. It passed all 20,000 it tried.</p><small>physics/physics_tests.blood</small></div><pre><code>test "with no push, energy never increases" (seed: u64, mut t: std.Tape) {
-    let w = any_world(mut t)
-    let s = any_state(mut t)
-    let before = energy(s, w)
-    for _ in 0..500 {
-        s = step(s, w, 0.0)
-        let now = energy(s, w)
-        assert now &lt;= before + SLACK
+}</code></pre></div><div class="bit"><div><h3>Does it obey the laws of physics?</h3><p>Without a motor, energy can only be lost. Blood makes up thousands of different carts, poles and worlds and checks that rule in each one. It passed all 20,000 it tried.</p><small>physics/physics_tests.blood</small></div><pre><code><span class="k">test</span> <span class="s">&quot;with no push, energy never increases&quot;</span> (seed: u64, <span class="k">mut</span> t: std.Tape) {
+    <span class="k">let</span> w = any_world(<span class="k">mut</span> t)
+    <span class="k">let</span> s = any_state(<span class="k">mut</span> t)
+    <span class="k">let</span> before = energy(s, w)
+    <span class="k">for</span> _ <span class="k">in</span> <span class="n">0</span>..<span class="n">500</span> {
+        s = step(s, w, <span class="n">0.0</span>)
+        <span class="k">let</span> now = energy(s, w)
+        <span class="k">assert</span> now &lt;= before + SLACK
         before = now
     }
-}</code></pre></div>
-  <div class="bit"><div><h3>What is the motor code allowed to touch?</h3><p>Nothing but its own numbers. The empty <code>caps</code> list means that it can't open files, use the internet or read the clock.</p><small>controller/package.blood</small></div><pre><code>Package {
-    name: "controller"
+}</code></pre></div><div class="bit"><div><h3>What is the motor code allowed to touch?</h3><p>Nothing but its own numbers. The empty caps list means that it can&#39;t open files, use the internet or read the clock.</p><small>controller/package.blood</small></div><pre><code>Package {
+    name: <span class="s">&quot;controller&quot;</span>
     caps: []
     test_caps: []
-    deps: [Dep { name: "physics", caps: [] }]
-}</code></pre></div>
-  <div class="bit"><div><h3>What if it tries anyway?</h3><p>I added a line that looks for a secret file. Blood refused to build the program.</p><small>Output of blood check, without its last hint</small></div><pre><code class="plain">[check] rejected service_wiring: this call needs `std.sys.Fs`, which the enclosing definition does not hold — write `needs { std.sys.Fs }` on it, or provide it at the root (controller.push) at controller/controller.blood:48:13 (expr 1)
+    deps: [Dep { name: <span class="s">&quot;physics&quot;</span>, caps: [] }]
+}</code></pre></div><div class="bit"><div><h3>What if it tries anyway?</h3><p>I added a line that looks for a secret file. Blood refused to build the program.</p><small>Output of blood check, without its last hint</small></div><pre><code class="plain">[check] rejected service_wiring: this call needs `std.sys.Fs`, which the enclosing definition does not hold — write `needs { std.sys.Fs }` on it, or provide it at the root (controller.push) at controller/controller.blood:48:13 (expr 1)
   --&gt; controller/controller.blood:48:13
    |
-48 |     let _ = std.sys.Fs.exists("secret.txt")
-error: 1 definition(s) refused</code></pre></div>
-  <div class="bit"><div><h3>How does the page run it?</h3><p>The page calls this for each frame of the picture, and the simulation moves on by the time that has passed.</p><small>web/web.blood</small></div><pre><code>@export("pendulum_run")
-pub fn run(mut s: physics.State, w: physics.World, g: controller.Gains, shove: f64, steps: u32) {
-    for _ in 0..steps { s = physics.step(s, w, controller.push(s, g) + shove) }
-}</code></pre></div>
-</section>
-<section>
-  <h2>How is it different from other libraries?</h2>
-  <p>This is a small program that simulates one machine. The others are established tools that do far more. What is special here is the last column: Blood checks what the motor code may touch before it ever runs.</p>
-  <table>
-    <thead><tr><th>Project</th><th>What it is for</th><th>How often it updates</th><th>Runs in a browser?</th><th>What can the motor code touch?</th></tr></thead>
-    <tbody id="rows"></tbody>
-  </table>
-  <p class="after">The names in brackets are the methods each one uses to move time forward. Blood is still at an early stage and will change, so choose an established engine for a real robot or product.</p>
-  <p>Compared on 28 December 2026, from each project's own documentation and source: <a href="https://github.com/Farama-Foundation/Gymnasium/blob/main/gymnasium/envs/classic_control/cartpole.py">Gymnasium CartPole</a>, <a href="https://mujoco.readthedocs.io/en/latest/XMLreference.html">MuJoCo</a> and its <a href="https://github.com/google-deepmind/mujoco/tree/main/wasm">JavaScript version</a>, and <a href="https://github.com/liabru/matter-js">Matter.js</a>.</p>
-</section>
-</main>
-<script>
-{
-const labels = [...document.querySelectorAll('thead th')].map(h => h.textContent);
-document.getElementById('rows').innerHTML = [
-  ['This simulator', 'Learning, with one cart and one pole', 'Every 0.001 s (fourth-order Runge-Kutta)', 'Yes', 'Only its own numbers. Blood refuses files, the network and the clock'],
-  ['Gymnasium CartPole', 'Training AI to balance a pole, in Python', 'Every 0.02 s (Euler)', 'Made for Python, not for web pages', 'Anything your Python program can'],
-  ['MuJoCo', 'Simulating robots and other jointed bodies that touch things', 'Every 0.002 s unless you change it (semi-implicit Euler)', 'Yes, with a version that is still in progress', 'Anything your program can'],
-  ['Matter.js', 'Games and web pages with 2D physics, in JavaScript', 'As often as you choose (Verlet)', 'Yes, that is what it is for', 'Anything your page can'],
-].map(([name, ...cells]) => `<tr><th scope="row">${name}</th>${cells.map((c, i) => `<td data-l="${labels[i + 1]}">${c}</td>`).join('')}</tr>`).join('');
-
-// Colours the Blood code: comments, text, numbers and keywords.
-const words = 'pub fn let if else for in return test assert struct const loop while match mut move needs fails true false'.split(' ');
-const safe = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-for (const code of document.querySelectorAll('pre code:not(.plain)')) {
-  code.innerHTML = code.textContent.replace(/(\/\/.*)|("[^"]*")|(\b\d[\d._]*\b)|(@?\b[A-Za-z_]\w*)|[^]/g, (all, comment, text, number, word) =>
-    comment ? `<span class="c">${safe(all)}</span>` : text ? `<span class="s">${safe(all)}</span>` : number ? `<span class="n">${all}</span>`
-    : word && (words.includes(word) || word[0] === '@') ? `<span class="k">${all}</span>` : safe(all));
-}
-}
-</script>
+48 |     let _ = std.sys.Fs.exists(&quot;secret.txt&quot;)
+error: 1 definition(s) refused</code></pre></div><div class="bit"><div><h3>How does the page show it?</h3><p>This writes the sentence above the picture. The rest of the page is written the same way.</p><small>app/words.blood</small></div><pre><code><span class="k">pub</span> <span class="k">fn</span> status(a: App) -&gt; str {
+    <span class="k">let</span> s = a.sim.state
+    <span class="k">if</span> a.sim.held { <span class="s">&quot;You are holding it. Let go and see if the motor can catch it.&quot;</span> }
+    <span class="k">else</span> <span class="k">if</span> a.mode is .Ready { <span class="s">&quot;Press Start, then push the cart or drag the red drop.&quot;</span> }
+    <span class="k">else</span> <span class="k">if</span> a.mode is .Paused { <span class="s">&quot;Paused. Press Resume to carry on.&quot;</span> }
+    <span class="k">else</span> <span class="k">if</span> a.fell &amp;&amp; a.sim.on { <span class="s">&quot;It fell over. Press Stand it up to try again.&quot;</span> }
+    <span class="k">else</span> <span class="k">if</span> a.fell { <span class="s">&quot;With the motor off, nothing holds the pole up.&quot;</span> }
+    <span class="k">else</span> <span class="k">if</span> !a.sim.on { <span class="s">&quot;The motor is off, so the pole is falling.&quot;</span> }
+    <span class="k">else</span> <span class="k">if</span> tilt(a.sim).abs() &lt; <span class="n">0.02</span> &amp;&amp; s.spin.abs() &lt; <span class="n">0.05</span> &amp;&amp; s.x.abs() &lt; <span class="n">0.05</span> { <span class="s">&quot;Balanced. Give it a push!&quot;</span> }
+    <span class="k">else</span> { <span class="s">&quot;The motor is catching the pole.&quot;</span> }
+}</code></pre></div></section><section><h2>How is it different from other libraries?</h2><p>This is a small program that simulates one machine. The others are established tools that do far more. What is special here is the last column: Blood checks what the motor code may touch before it ever runs.</p><table><thead><tr><th>Project</th><th>What it is for</th><th>How often it updates</th><th>Runs in a browser?</th><th>What can the motor code touch?</th></tr></thead><tbody><tr><th scope="row">This simulator</th><td data-l="What it is for">Learning, with one cart and one pole</td><td data-l="How often it updates">Every 0.001 s (fourth-order Runge-Kutta)</td><td data-l="Runs in a browser?">Yes</td><td data-l="What can the motor code touch?">Only its own numbers. Blood refuses files, the network and the clock</td></tr><tr><th scope="row">Gymnasium CartPole</th><td data-l="What it is for">Training AI to balance a pole, in Python</td><td data-l="How often it updates">Every 0.02 s (Euler)</td><td data-l="Runs in a browser?">Made for Python, not for web pages</td><td data-l="What can the motor code touch?">Anything your Python program can</td></tr><tr><th scope="row">MuJoCo</th><td data-l="What it is for">Simulating robots and other jointed bodies that touch things</td><td data-l="How often it updates">Every 0.002 s unless you change it (semi-implicit Euler)</td><td data-l="Runs in a browser?">Yes, with a version that is still in progress</td><td data-l="What can the motor code touch?">Anything your program can</td></tr><tr><th scope="row">Matter.js</th><td data-l="What it is for">Games and web pages with 2D physics, in JavaScript</td><td data-l="How often it updates">As often as you choose (Verlet)</td><td data-l="Runs in a browser?">Yes, that is what it is for</td><td data-l="What can the motor code touch?">Anything your page can</td></tr></tbody></table><p class="after">The names in brackets are the methods each one uses to move time forward. Blood is still at an early stage and will change, so choose an established engine for a real robot or product.</p><p>Compared on 28 December 2026, from each project&#39;s own documentation and source: <a href="https://github.com/Farama-Foundation/Gymnasium/blob/main/gymnasium/envs/classic_control/cartpole.py">Gymnasium CartPole</a>, <a href="https://mujoco.readthedocs.io/en/latest/XMLreference.html">MuJoCo</a> and its <a href="https://github.com/google-deepmind/mujoco/tree/main/wasm">JavaScript version</a>, and <a href="https://github.com/liabru/matter-js">Matter.js</a>.</p></section></main>
 </body>
 </html>

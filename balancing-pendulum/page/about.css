@@ -1,0 +1,20 @@
+/* The About page. */
+header{padding-top:28px}
+header p{margin:16px 0 0;color:var(--ink);font-size:20px}
+main{padding-block:40px 56px;display:grid;gap:48px}
+h2{font-size:32px;margin-bottom:12px}
+h3{font-size:20px;line-height:1.35;margin:0 0 6px}
+.bit{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:12px 40px;padding-block:24px;border-top:1px solid var(--line)}
+.bit small{font-size:14px;color:var(--soft)}
+pre{margin:0;overflow-x:auto;padding:16px;background:var(--panel);border:1px solid var(--line);font-size:14px;line-height:1.55;tab-size:4}
+code{font-family:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace}
+.plain{white-space:pre-wrap;overflow-wrap:anywhere}
+.k{color:#ff8fb1}.s{color:#ffe6a3}.c{color:#a39d93}.n{color:#9ff0d0}
+table{border-collapse:collapse;width:100%;font-size:16px;line-height:1.5}
+th,td{text-align:start;vertical-align:top;padding:12px 14px;border-top:1px solid var(--line)}
+thead th{border-top:0;background:var(--red);color:#fff}
+tbody th{font-weight:600}
+td{color:var(--soft)}td:nth-child(2){color:var(--ink)}
+.after{margin-top:20px}
+@media(max-width:900px){.bit{grid-template-columns:minmax(0,1fr)}
+thead{display:none}tr,tbody th,td{display:block}tr{border-top:3px solid var(--red);padding-block:12px}tbody th{font-size:18px}th,td{border:0;padding:4px 0}td::before{content:attr(data-l);display:block;color:var(--bright);font-weight:600;font-size:14px}}

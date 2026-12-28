@@ -1,0 +1,268 @@
+/// The words, buttons and layout of the simulator page.
+namespace app
+
+/// The links at the top of every page. `here` is the page being shown.
+pub fn site_links(mut v: web.View<web.NoMsg>, here: str) {
+    v.nav { v =>
+        v.aria_label("Main")
+        let links = [
+            ("pendulum.html", "Simulator"), ("about.html", "About"), ("https://blood-lang.org/", "Blood language")
+            ("https://code-in-blood.github.io/Tutorial-in-Blood/chapters/00-setup/", "Blood tutorial")
+            ("https://github.com/Code-in-Blood/Basic-Engineering/tree/main/balancing-pendulum", "Source code")
+        ]
+        for i in 0..links.len() {
+            v.a(links[i].0) { v =>
+                if links[i].0 == here { v.aria("current", "page") }
+                v.text(links[i].1)
+            }
+        }
+    }
+}
+
+/// A button. `id` is for the page's own use and for tests.
+fn button(mut v: web.View<Msg>, id: str, label: str, off: bool, msg: Msg) {
+    v.button { v =>
+        v.id(id)
+        v.type_attr("button")
+        v.disabled(off)
+        v.on_click(msg)
+        v.text(label)
+    }
+}
+
+/// A name and its value.
+fn fact(mut v: web.View<Msg>, name: str, id: str, value: str) {
+    v.div { v =>
+        v.dt { v => v.text(name) }
+        v.dd { v =>
+            if !id.is_empty() { v.id(id) }
+            v.text(value)
+        }
+    }
+}
+
+const SPEEDS: [(str, str); 6] = [
+    ("0.1", "Very slow (0.1×)"), ("0.25", "Slow (0.25×)"), ("0.5", "Half (0.5×)")
+    ("1", "Normal (1×)"), ("2", "Fast (2×)"), ("5", "Very fast (5×)")
+]
+
+fn draw_scene(a: App, mut v: web.View<Msg>) {
+    let running = a.mode is .Running
+    v.div { v =>
+        v.class("scene")
+        v.p { v =>
+            v.id("status")
+            v.role("status")
+            v.text(status(a))
+        }
+        v.div { v =>
+            v.class("stage")
+            v.canvas { v =>
+                v.id("stage")
+                v.role("img")
+                v.aria_label("A pole with a red drop on top, hinged to a cart on a rail")
+            }
+            v.div { v =>
+                v.id("grab")
+                v.on_pointer_down(.Grab)
+                v.on_pointer_move(.Drag)
+                v.on_pointer_up(.Drop)
+                v.on_pointer_cancel(.Drop)
+            }
+        }
+        v.div { v =>
+            v.class("bar")
+            button(mut v, "play", if running { "Pause" } else if a.mode is .Paused { "Resume" } else { "Start" }, false, .Play)
+            button(mut v, "left", "← Push left", !running, .PushLeft)
+            button(mut v, "right", "Push right →", !running, .PushRight)
+            button(mut v, "stand", "Stand it up", false, .Stand)
+        }
+        v.dl { v =>
+            v.class("facts")
+            fact(mut v, "The pole leans", "factLean", lean_fact(a.sim))
+            fact(mut v, "The motor", "factMotor", motor_fact(a.sim, a.sim.read().motor))
+            fact(mut v, "The cart is", "factCart", cart_fact(a.sim))
+        }
+        v.div { v =>
+            v.class("bar")
+            button(mut v, "motor", if a.sim.on { "Turn motor off" } else { "Turn motor on" }, false, .Motor)
+            button(mut v, "reset", "Reset", false, .Reset)
+            v.label { v =>
+                v.class("speed")
+                v.text("Speed ")
+                v.select { v =>
+                    v.id("speed")
+                    v.on_change(.Speed)
+                    for i in 0..SPEEDS.len() {
+                        v.option { v =>
+                            v.attr("value", SPEEDS[i].0)
+                            v.bool_attr("selected", SPEEDS[i].0 == "1")
+                            v.text(SPEEDS[i].1)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn draw_tries(a: App, mut v: web.View<Msg>) {
+    v.section { v =>
+        v.h2 { v => v.text("Try an experiment") }
+        v.div { v =>
+            v.id("tries")
+            for i in 0..TRIES.len() {
+                v.button { v =>
+                    v.type_attr("button")
+                    v.aria("pressed", if a.chosen == i.to_i32() { "true" } else { "false" })
+                    v.on_click(.Try(i.to_u32()))
+                    v.text(TRIES[i].name)
+                    v.span { v => v.text(TRIES[i].look) }
+                }
+            }
+        }
+    }
+}
+
+fn step(mut v: web.View<Msg>, name: str, text: str) {
+    v.li { v =>
+        v.strong { v => v.text(name) }
+        v.text(text)
+    }
+}
+
+fn say(mut v: web.View<Msg>, text: str) { v.p { v => v.text(text) } }
+
+fn draw_recipe(a: App, mut v: web.View<Msg>) {
+    v.section { v =>
+        v.h2 { v => v.text("How does it stay up?") }
+        say(mut v, "The motor follows a simple recipe, 1,000 times for every second in the simulation:")
+        v.ol { v =>
+            step(mut v, "Look.", " How far does the pole lean, and how fast is it falling? Where is the cart, and how fast is it rolling?")
+            step(mut v, "Decide.", " Multiply each answer by how much it matters, then add them up.")
+            step(mut v, "Push.", " Push the cart that hard, but never harder than the motor can.")
+        }
+        say(mut v, "Here is that recipe with the numbers it is using right now. A plus sign pushes right and a minus sign pushes left. N stands for newton, a unit of force. Holding up an apple takes about 1 N.")
+        control_loop(a, mut v)
+    }
+}
+
+fn draw_sliders(a: App, mut v: web.View<Msg>, from: u64, to: u64) {
+    for i in from..to {
+        let s = SLIDERS[i]
+        let now = short(get(a.sim, s.what))
+        v.div { v =>
+            v.class("row")
+            v.label { v => v.attr("for", "s$i"); v.text(s.name) }
+            v.el("output") { v => v.id("o$i"); v.text("$now ${s.unit}") }
+            v.input { v =>
+                v.id("s$i")
+                v.type_attr("range")
+                v.attr("min", short(s.min))
+                v.attr("max", short(s.max))
+                v.attr("step", short(s.step))
+                v.value_prop(now)
+                v.on_input(.Slide(i.to_u32()))
+            }
+        }
+    }
+}
+
+fn opener(mut v: web.View<Msg>, name: str, text: str) {
+    v.summary { v =>
+        v.text(name)
+        v.span { v => v.text(text) }
+    }
+}
+
+fn draw_settings(a: App, mut v: web.View<Msg>) {
+    v.details { v =>
+        v.id("settings")
+        opener(mut v, "Change the settings", "Build your own cart and pole, and tune how the motor reacts.")
+        v.div { v =>
+            v.class("two")
+            v.div { v =>
+                v.h3 { v => v.text("How the motor reacts") }
+                say(mut v, "Bigger numbers mean a stronger reaction.")
+                draw_sliders(a, mut v, 0, MOTOR_SLIDERS)
+            }
+            v.div { v =>
+                v.h3 { v => v.text("The cart, the pole and the world") }
+                say(mut v, "Earth's gravity is 9.81. The Moon's is 1.62.")
+                draw_sliders(a, mut v, MOTOR_SLIDERS, SLIDERS.len())
+            }
+        }
+    }
+}
+
+fn group(mut v: web.View<Msg>, name: str, facts: [(str, str)]) {
+    v.div { v =>
+        v.h3 { v => v.text(name) }
+        v.dl { v => for i in 0..facts.len() { fact(mut v, facts[i].0, "", facts[i].1) } }
+    }
+}
+
+fn chart_box(a: App, mut v: web.View<Msg>, name: str, id: str, value: str, chart: Chart) {
+    v.div { v =>
+        v.div { v =>
+            v.class("head")
+            v.h3 { v => v.text(name) }
+            v.el("output") { v => v.id(id); v.text(value) }
+        }
+        draw_chart(a, chart, mut v)
+    }
+}
+
+fn draw_numbers(a: App, mut v: web.View<Msg>) {
+    v.details { v =>
+        v.id("more")
+        opener(mut v, "See all the numbers", "Charts of the last 10 seconds, forces, speeds and energy.")
+        v.div { v =>
+            v.class("two")
+            chart_box(a, mut v, "Lean", "leanNow", "${fixed(shown(a, LEAN_CHART).lean, 1)}°", LEAN_CHART)
+            chart_box(a, mut v, "Total energy", "energyNow", "${fixed(shown(a, ENERGY_CHART).energy, 3)} J", ENERGY_CHART)
+            let s = a.sim.state
+            let r = a.sim.read()
+            let share = if a.sim.on { r.motor.abs() / a.sim.gains.max_force * 100.0 } else { 0.0 }
+            v.div { v =>
+                v.class("all")
+                v.id("parts")
+                group(mut v, "Cart", [("Position", "${fixed(s.x, 2)} m"), ("Speed", "${fixed(s.speed, 2)} m/s"), ("Acceleration", "${fixed(r.cart_accel, 2)} m/s²")])
+                group(mut v, "Pole", [("Lean", "${fixed(degrees(s.angle), 1)}°"), ("Falling speed", "${fixed(degrees(s.spin), 0)} °/s"), ("Acceleration", "${fixed(degrees(r.pole_accel), 0)} °/s²")])
+                group(mut v, "Motor", [("Push", "${fixed(r.motor, 2)} N"), ("Share of its strength", "${fixed(share, 0)}%"), ("Power", "${fixed(r.motor_power, 2)} W")])
+                group(mut v, "Energy", [("In motion", "${fixed(r.motion, 3)} J"), ("In height", "${fixed(r.height, 3)} J"), ("Lost to drag", "${fixed(r.drag_loss, 3)} W")])
+            }
+            v.div { v =>
+                v.class("all")
+                v.p { v => v.id("rule"); v.text(energy_rule(a.sim)) }
+                v.p { v =>
+                    v.id("clock")
+                    v.text("Time in the simulation: ${fixed(a.sim.seconds(), 1)} s. Blood has worked out ${thousands(a.sim.steps)} steps of 0.001 s.")
+                }
+            }
+        }
+    }
+}
+
+/// Everything that changes while the visitor watches.
+pub fn draw(a: App, mut v: web.View<Msg>) {
+    v.div { v =>
+        v.class("lab")
+        draw_scene(a, mut v)
+        draw_tries(a, mut v)
+    }
+    draw_recipe(a, mut v)
+    v.section { v =>
+        v.h2 { v => v.text("Look closer") }
+        draw_settings(a, mut v)
+        draw_numbers(a, mut v)
+        v.p { v =>
+            v.class("last")
+            v.text("Everything that moves here is worked out as you watch, by a program written in the ")
+            v.a("https://blood-lang.org/") { v => v.text("Blood language") }
+            v.text(". The buttons, the text and the picture come from Blood too. It stops when you pause or switch to another tab. ")
+            v.a("about.html") { v => v.text("See how it was made") }
+            v.text(".")
+        }
+    }
+}

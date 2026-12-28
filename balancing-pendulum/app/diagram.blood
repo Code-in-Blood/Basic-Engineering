@@ -1,0 +1,230 @@
+/// The drawings that are part of the page: the control loop and the charts.
+namespace app
+
+fn attrs(mut v: web.View<Msg>, pairs: [(str, str)]) {
+    for i in 0..pairs.len() { v.attr(pairs[i].0, pairs[i].1) }
+}
+
+fn n(x: f64) -> str { fixed(x, 1) }
+
+fn line(mut v: web.View<Msg>, d: str, tip: bool) {
+    v.svg_path_with(d) { v =>
+        attrs(mut v, [("fill", "none"), ("stroke", "var(--soft)"), ("stroke-width", "2")])
+        if tip { v.attr("marker-end", "url(#tip)") }
+    }
+}
+
+fn block(mut v: web.View<Msg>, x: f64, y: f64, w: f64, h: f64) {
+    v.svg_rect { v =>
+        attrs(mut v, [("x", n(x)), ("y", n(y)), ("width", n(w)), ("height", n(h)), ("rx", "3")])
+        attrs(mut v, [("fill", "var(--panel)"), ("stroke", "var(--red)"), ("stroke-width", "2")])
+    }
+}
+
+/// `anchor` is start, middle or end. `kind` is a class: note, value or nothing.
+fn write(mut v: web.View<Msg>, x: f64, y: f64, anchor: str, kind: str, id: str, text: str) {
+    v.svg_text { v =>
+        attrs(mut v, [("x", n(x)), ("y", n(y)), ("text-anchor", anchor.clone())])
+        if !kind.is_empty() { v.class(kind) }
+        if !id.is_empty() { v.id(id) }
+        v.text(text)
+    }
+}
+
+fn plus(mut v: web.View<Msg>, x: f64, y: f64) {
+    v.svg_circle { v => attrs(mut v, [("cx", n(x)), ("cy", n(y)), ("r", "16"), ("fill", "var(--red)")]) }
+    v.svg_path_with("M${n(x - 7.0)} ${n(y)}h14M${n(x)} ${n(y - 7.0)}v14") { v =>
+        attrs(mut v, [("stroke", "#0a0a0a"), ("stroke-width", "3")])
+    }
+}
+
+fn row_y(i: u64) -> f64 { 8.0 + i.to_f64() * 54.0 }
+
+/// The control loop with its live numbers: left to right, or top to bottom on a narrow screen.
+pub fn control_loop(a: App, mut v: web.View<Msg>) {
+    let w = a.loop_width
+    let wide = w >= 900.0
+    let r = a.sim.read()
+    let g = a.sim.gains
+    let asks = [
+        ("Lean", g.angle, r.from_angle), ("Falling speed", g.spin, r.from_spin)
+        ("Cart position", g.x, r.from_x), ("Cart speed", g.speed, r.from_speed)
+    ]
+    let sum = newtons(r.from_angle + r.from_spin + r.from_x + r.from_speed)
+    let given_up = tilt(a.sim).abs() > controller.GIVE_UP
+    let idle = !a.sim.on || a.sim.held || given_up
+    let cap = if !a.sim.on { "Off" } else if a.sim.held { "Waiting" } else if given_up { "Gave up" } else { "up to ${short(g.max_force)} N" }
+    let yours = newtons(a.sim.shove_now())
+    let total = newtons(r.motor + a.sim.shove_now())
+    let row_w = if wide { std.f64.round(w * 0.32) } else { w - 60.0 }
+    let end = 30.0 + row_w
+    v.svg_el("svg") { v =>
+        v.id("loop")
+        v.key(if wide { "wide" } else { "tall" })
+        v.role("img")
+        v.aria_label("Diagram of the recipe, in a loop: four measurements, each multiplied by how much it matters, are added, limited by the motor's strength, joined by your push, and applied to the cart and pole, which are then measured again")
+        v.attr("height", if wide { "292" } else { "610" })
+        v.svg_defs { v =>
+            v.svg_el("marker") { v =>
+                attrs(mut v, [("id", "tip"), ("viewBox", "0 0 10 10"), ("refX", "9"), ("refY", "5"), ("markerWidth", "5"), ("markerHeight", "5"), ("orient", "auto")])
+                v.svg_path_with("M0 0 10 5 0 10z") { v => v.attr("fill", "var(--soft)") }
+            }
+        }
+        for i in 0..4 {
+            let y = row_y(i)
+            block(mut v, 30.0, y, row_w, 42.0)
+            write(mut v, 40.0, y + 26.0, "start", "", "", "${asks[i].0} × ${short(asks[i].1)}")
+            write(mut v, end - 10.0, y + 26.0, "end", "value", "a$i", newtons(asks[i].2))
+            line(mut v, "M10 ${n(y + 21.0)}H29", true)
+        }
+        if wide {
+            let y: f64 = 110.0
+            let bus = end + 18.0
+            let s1 = bus + 48.0
+            let lx = s1 + 60.0
+            let s2 = lx + 190.0
+            let cx = s2 + 60.0
+            let cw = w - cx - 2.0
+            for i in 0..4 { line(mut v, "M${n(end)} ${n(row_y(i) + 21.0)}H${n(bus)}", false) }
+            line(mut v, "M${n(bus)} 29V191", false)
+            line(mut v, "M${n(bus)} 110H${n(s1 - 17.0)}", true)
+            plus(mut v, s1, y)
+            write(mut v, s1, 150.0, "middle", "note", "", "Sum")
+            write(mut v, s1, 170.0, "middle", "value", "sum", sum)
+            line(mut v, "M${n(s1 + 16.0)} 110H${n(lx - 1.0)}", true)
+            motor_block(mut v, lx, 74.0, 132.0, 72.0, idle, cap)
+            line(mut v, "M${n(lx + 132.0)} 110H${n(s2 - 17.0)}", true)
+            line(mut v, "M${n(s2)} 48V93", true)
+            plus(mut v, s2, y)
+            write(mut v, s2, 18.0, "middle", "note", "", "Your push")
+            write(mut v, s2, 38.0, "middle", "value", "yours", yours)
+            write(mut v, s2, 150.0, "middle", "note", "", "Total push")
+            write(mut v, s2, 170.0, "middle", "value", "total", total)
+            line(mut v, "M${n(s2 + 16.0)} 110H${n(cx - 1.0)}", true)
+            block(mut v, cx, 74.0, cw, 72.0)
+            write(mut v, cx + cw / 2.0, 115.0, "middle", "", "", "Cart and pole")
+            line(mut v, "M${n(cx + cw / 2.0)} 146V250H10V29", false)
+            write(mut v, w / 2.0, 278.0, "middle", "note", "", "The cart and pole move, and the motor looks again")
+        } else {
+            let cx = w / 2.0
+            let bus = w - 10.0
+            let left = cx - 28.0
+            for i in 0..4 { line(mut v, "M${n(end)} ${n(row_y(i) + 21.0)}H${n(bus)}", false) }
+            line(mut v, "M${n(bus)} 29V252H${n(cx + 17.0)}", true)
+            plus(mut v, cx, 252.0)
+            write(mut v, left, 248.0, "end", "note", "", "Sum")
+            write(mut v, left, 268.0, "end", "value", "sum", sum)
+            line(mut v, "M${n(cx)} 268V299", true)
+            motor_block(mut v, cx - 80.0, 300.0, 160.0, 66.0, idle, cap)
+            line(mut v, "M${n(cx)} 366V403", true)
+            line(mut v, "M${n(cx + 58.0)} 420H${n(cx + 17.0)}", true)
+            plus(mut v, cx, 420.0)
+            write(mut v, cx + 64.0, 416.0, "start", "note", "", "Your push")
+            write(mut v, cx + 64.0, 436.0, "start", "value", "yours", yours)
+            write(mut v, left, 416.0, "end", "note", "", "Total push")
+            write(mut v, left, 436.0, "end", "value", "total", total)
+            line(mut v, "M${n(cx)} 436V471", true)
+            block(mut v, cx - 80.0, 472.0, 160.0, 50.0)
+            write(mut v, cx, 502.0, "middle", "", "", "Cart and pole")
+            line(mut v, "M${n(cx)} 522V546H10V29", false)
+            write(mut v, cx, 574.0, "middle", "note", "", "The cart and pole move,")
+            write(mut v, cx, 594.0, "middle", "note", "", "and the motor looks again")
+        }
+    }
+}
+
+fn motor_block(mut v: web.View<Msg>, x: f64, y: f64, w: f64, h: f64, idle: bool, cap: str) {
+    v.svg_g { v =>
+        v.class(if idle { "off" } else { "" })
+        block(mut v, x, y, w, h)
+        write(mut v, x + w / 2.0, y + 30.0, "middle", "", "", "Motor strength")
+        write(mut v, x + w / 2.0, y + 52.0, "middle", "value", "cap", cap)
+    }
+}
+
+const CHART_HEIGHT: f64 = 150.0
+
+/// One line of the trail over the last ten seconds, drawn on its own scale.
+pub struct Chart { pub id: str, pub label: str, pub unit: str, pub index: u32, pub low: f64, pub high: f64 }
+
+pub const LEAN_CHART: Chart = Chart { id: "leanChart", label: "Lean over the last 10 seconds", unit: "°", index: 0, low: -10.0, high: 10.0 }
+pub const ENERGY_CHART: Chart = Chart { id: "energyChart", label: "Energy over the last 10 seconds", unit: " J", index: 1, low: 0.0, high: 1.0 }
+
+fn value(chart: Chart, s: Sample) -> f64 { if chart.index == 0 { s.lean } else { s.energy } }
+
+/// The point under the pointer, or the newest one.
+pub fn shown(a: App, chart: Chart) -> Sample {
+    let newest = Sample { time: a.sim.seconds(), lean: degrees(a.sim.state.angle), energy: physics.energy(a.sim.state, a.sim.world) }
+    if a.hover != chart.index.to_i32() { return newest }
+    let right = a.chart_width - 6.0
+    let time = newest.time - (right - a.hover_x) / (right - 52.0) * SPAN
+    let best = newest
+    for i in 0..a.trail.len() {
+        if (a.trail[i].time - time).abs() < (best.time - time).abs() { best = a.trail[i] }
+    }
+    best
+}
+
+/// The distance between two lines of a chart, so that there are at most five.
+fn spacing(range: f64) -> f64 {
+    for s in [1.0f64, 2.0, 5.0, 10.0, 15.0, 30.0, 45.0, 90.0, 180.0, 360.0, 720.0, 1440.0] {
+        if range / s <= 3.0 { return s }
+    }
+    range / 3.0
+}
+
+pub fn draw_chart(a: App, chart: Chart, mut v: web.View<Msg>) {
+    v.svg_el("svg") { v =>
+        v.id(chart.id)
+        v.class("chart")
+        v.role("img")
+        v.aria_label(chart.label)
+        v.on_pointer_move(.Hover(chart.index))
+        v.on_pointer_leave(.Leave)
+        let w = a.chart_width
+        // Closed, so there is nothing to draw.
+        if w <= 60.0 { return }
+        let left: f64 = 52.0
+        let right = w - 6.0
+        let top: f64 = 10.0
+        let bottom = CHART_HEIGHT - 22.0
+        let now = a.sim.seconds()
+        let low = chart.low
+        let high = chart.high
+        for i in 0..a.trail.len() {
+            let y = value(chart, a.trail[i])
+            if a.trail[i].time < now - SPAN { continue }
+            low = std.f64.min(low, y)
+            high = std.f64.max(high, y)
+        }
+        let gap = spacing(high - low)
+        low = std.f64.floor(low / gap) * gap
+        high = std.f64.ceil(high / gap) * gap
+        let mark = low
+        while mark <= high + 0.000000001 {
+            let y = n(bottom - (mark - low) / (high - low) * (bottom - top))
+            v.svg_line { v => attrs(mut v, [("x1", n(left)), ("x2", n(right)), ("y1", y.clone()), ("y2", y.clone()), ("stroke", "var(--line)")]) }
+            write(mut v, left - 8.0, bottom - (mark - low) / (high - low) * (bottom - top) + 4.0, "end", "", "", "${short(mark)}${chart.unit}")
+            mark += gap
+        }
+        write(mut v, left, CHART_HEIGHT - 3.0, "start", "", "", "10 s ago")
+        write(mut v, right, CHART_HEIGHT - 3.0, "end", "", "", "now")
+        let points = ""
+        for i in 0..a.trail.len() {
+            let s = a.trail[i]
+            if s.time < now - SPAN { continue }
+            points.push("${n(right - (now - s.time) / SPAN * (right - left))},${n(bottom - (value(chart, s) - low) / (high - low) * (bottom - top))} ")
+        }
+        v.svg_polyline { v =>
+            attrs(mut v, [("fill", "none"), ("stroke", "var(--bright)"), ("stroke-width", "2"), ("stroke-linejoin", "round"), ("points", points.clone())])
+        }
+        if a.hover == chart.index.to_i32() {
+            let s = shown(a, chart)
+            let x = n(right - (now - s.time) / SPAN * (right - left))
+            v.svg_line { v => attrs(mut v, [("x1", x.clone()), ("x2", x.clone()), ("y1", n(top)), ("y2", n(bottom)), ("stroke", "var(--soft)")]) }
+            v.svg_circle { v =>
+                attrs(mut v, [("cx", x.clone()), ("cy", n(bottom - (value(chart, s) - low) / (high - low) * (bottom - top))), ("r", "4"), ("fill", "var(--bright)")])
+            }
+        }
+    }
+}

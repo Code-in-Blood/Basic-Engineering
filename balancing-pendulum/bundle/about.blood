@@ -1,0 +1,166 @@
+/// The About page. It has no script: everything on it is worked out when the page is built.
+namespace bundle
+
+const WORDS: [str; 19] = [
+    "pub", "fn", "let", "if", "else", "for", "in", "return", "test", "assert"
+    "struct", "const", "while", "match", "mut", "move", "needs", "true", "false"
+]
+
+fn is_letter(b: u8) -> bool { (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || b == '_' || b == '@' }
+fn is_digit(b: u8) -> bool { b >= '0' && b <= '9' }
+
+/// How a piece of code is coloured.
+@derive(Copy, Eq, Show)
+pub enum Kind { Plain, Comment, Text, Number, Word }
+
+pub struct Piece { pub kind: Kind, pub text: str }
+
+/// Cuts Blood code into pieces to colour. Joined together again, they are the same code.
+pub fn pieces(code: str) -> Vec<Piece> {
+    let out: Vec<Piece> = []
+    let at: u64 = 0
+    while at < code.len() {
+        let b = code.byte(at)
+        let end = at + 1
+        let kind: Kind = .Plain
+        if b == '/' && end < code.len() && code.byte(end) == '/' {
+            kind = .Comment
+            while end < code.len() && code.byte(end) != '\n' { end += 1 }
+        } else if b == '"' {
+            kind = .Text
+            while end < code.len() && code.byte(end) != '"' { end += 1 }
+            if end < code.len() { end += 1 }
+        } else if is_digit(b) {
+            kind = .Number
+            // The dot of 0.5 belongs to the number. The dots of 0..5 don't.
+            while end < code.len() && (is_digit(code.byte(end)) || (code.byte(end) == '.' && end + 1 < code.len() && is_digit(code.byte(end + 1)))) { end += 1 }
+        } else if is_letter(b) {
+            while end < code.len() && (is_letter(code.byte(end)) || is_digit(code.byte(end))) { end += 1 }
+            if b == '@' { kind = .Word }
+            for word in WORDS { if code[at..end] == word { kind = .Word } }
+        } else {
+            while end < code.len() && code.byte(end) != '/' && code.byte(end) != '"' && !is_digit(code.byte(end)) && !is_letter(code.byte(end)) { end += 1 }
+        }
+        out.push(Piece { kind, text: code[at..end].clone() })
+        at = end
+    }
+    out
+}
+
+/// A heading and a note beside a piece of code.
+fn bit(mut v: web.View<web.NoMsg>, title: str, note: str, source: str, code: str, colour: bool) {
+    v.div { v =>
+        v.class("bit")
+        v.div { v =>
+            v.h3 { v => v.text(title) }
+            v.p { v => v.text(note) }
+            v.small { v => v.text(source) }
+        }
+        v.pre { v =>
+            v.code { v =>
+                if !colour { v.class("plain"); v.text(code) } else {
+                    let parts = pieces(code)
+                    for i in 0..parts.len() {
+                        let class = match parts[i].kind { .Plain => "", .Comment => "c", .Text => "s", .Number => "n", .Word => "k" }
+                        if class.is_empty() { v.text(parts[i].text) } else { v.span { v => v.class(class); v.text(parts[i].text) } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// `bit` with code from this project, so the page can't show old code.
+fn ours(mut v: web.View<web.NoMsg>, title: str, note: str, file: str, first: str) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, Missing } {
+    bit(mut v, title, note, file, definition(std.sys.Fs.read_text(file)?, first)?, true)
+}
+
+const REFUSED: str = r#"[check] rejected service_wiring: this call needs `std.sys.Fs`, which the enclosing definition does not hold — write `needs { std.sys.Fs }` on it, or provide it at the root (controller.push) at controller/controller.blood:48:13 (expr 1)
+  --> controller/controller.blood:48:13
+   |
+48 |     let _ = std.sys.Fs.exists("secret.txt")
+error: 1 definition(s) refused"#
+
+const COLUMNS: [str; 5] = ["Project", "What it is for", "How often it updates", "Runs in a browser?", "What can the motor code touch?"]
+const ROWS: [[str; 5]; 4] = [
+    ["This simulator", "Learning, with one cart and one pole", "Every 0.001 s (fourth-order Runge-Kutta)", "Yes", "Only its own numbers. Blood refuses files, the network and the clock"],
+    ["Gymnasium CartPole", "Training AI to balance a pole, in Python", "Every 0.02 s (Euler)", "Made for Python, not for web pages", "Anything your Python program can"],
+    ["MuJoCo", "Simulating robots and other jointed bodies that touch things", "Every 0.002 s unless you change it (semi-implicit Euler)", "Yes, with a version that is still in progress", "Anything your program can"],
+    ["Matter.js", "Games and web pages with 2D physics, in JavaScript", "As often as you choose (Verlet)", "Yes, that is what it is for", "Anything your page can"],
+]
+
+fn title(mut v: web.View<web.NoMsg>, text: str) { v.h2 { v => v.text(text) } }
+fn say(mut v: web.View<web.NoMsg>, text: str) { v.p { v => v.text(text) } }
+fn link(mut v: web.View<web.NoMsg>, to: str, text: str) { v.a(to) { v => v.text(text) } }
+
+fn comparison(mut v: web.View<web.NoMsg>) {
+    v.section { v =>
+        title(mut v, "How is it different from other libraries?")
+        say(mut v, "This is a small program that simulates one machine. The others are established tools that do far more. What is special here is the last column: Blood checks what the motor code may touch before it ever runs.")
+        v.table { v =>
+            v.thead { v => v.tr { v => for i in 0..5 { v.th { v => v.text(COLUMNS[i]) } } } }
+            v.tbody { v =>
+                for r in 0..ROWS.len() {
+                    v.tr { v =>
+                        v.th { v => v.attr("scope", "row"); v.text(ROWS[r][0]) }
+                        for i in 1..5 { v.td { v => v.data("l", COLUMNS[i]); v.text(ROWS[r][i]) } }
+                    }
+                }
+            }
+        }
+        v.p { v =>
+            v.class("after")
+            v.text("The names in brackets are the methods each one uses to move time forward. Blood is still at an early stage and will change, so choose an established engine for a real robot or product.")
+        }
+        v.p { v =>
+            v.text("Compared on 28 December 2026, from each project's own documentation and source: ")
+            link(mut v, "https://github.com/Farama-Foundation/Gymnasium/blob/main/gymnasium/envs/classic_control/cartpole.py", "Gymnasium CartPole")
+            v.text(", ")
+            link(mut v, "https://mujoco.readthedocs.io/en/latest/XMLreference.html", "MuJoCo")
+            v.text(" and its ")
+            link(mut v, "https://github.com/google-deepmind/mujoco/tree/main/wasm", "JavaScript version")
+            v.text(", and ")
+            link(mut v, "https://github.com/liabru/matter-js", "Matter.js")
+            v.text(".")
+        }
+    }
+}
+
+pub fn draw_about(mut v: web.View<web.NoMsg>) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, Missing } {
+    app.site_links(mut v, "about.html")
+    v.header { v =>
+        v.h1 { v => v.text("About") }
+        v.p { v => v.text("Balancing a pole on a moving cart is a classic engineering puzzle. The same idea helps keep a self-balancing scooter upright and a rocket pointing up.") }
+    }
+    let _ = v.open("main")
+    v.section { v =>
+        title(mut v, "What is running?")
+        v.p { v =>
+            v.text("A program written in ")
+            link(mut v, "https://blood-lang.org/", "Blood")
+            v.text(", a new programming language. It works out how the cart and pole move and how hard the motor should push. It also draws the picture, writes the text and answers the buttons. It runs inside your browser, not on a server.")
+        }
+        v.p { v =>
+            v.text("A Blood program can't reach a web page by itself, so a ready-made script from ")
+            link(mut v, "https://github.com/anomalyco/blood-web", "blood-web")
+            v.text(" passes its instructions to the browser. The colours and layout are CSS, the usual language for that.")
+        }
+        v.p { v =>
+            v.text("New to Blood? ")
+            link(mut v, "https://code-in-blood.github.io/Tutorial-in-Blood/chapters/00-setup/", "Start the tutorial at chapter 0")
+            v.text(".")
+        }
+    }
+    let _ = v.open("section")
+    title(mut v, "A look at the code")
+    say(mut v, "You don't need to read code to follow this. Each piece has a short note on what it does. The code is copied from the simulator itself.")
+    ours(mut v, "How hard should the motor push?", "This is the whole recipe. It adds up four reactions and stays within the strength of the motor. If the pole leans more than 57°, it gives up.", "controller/controller.blood", "pub fn push(")?
+    ours(mut v, "How do the cart and pole move?", "These are Newton's laws for a weight on a light rod, hinged to a cart. The simulator uses them to move everything forward by a thousandth of a second at a time.", "physics/physics.blood", "pub fn slope(")?
+    ours(mut v, "Does it obey the laws of physics?", "Without a motor, energy can only be lost. Blood makes up thousands of different carts, poles and worlds and checks that rule in each one. It passed all 20,000 it tried.", "physics/physics_tests.blood", "test \"with no push, energy never increases\"")?
+    ours(mut v, "What is the motor code allowed to touch?", "Nothing but its own numbers. The empty caps list means that it can't open files, use the internet or read the clock.", "controller/package.blood", "Package {")?
+    bit(mut v, "What if it tries anyway?", "I added a line that looks for a secret file. Blood refused to build the program.", "Output of blood check, without its last hint", REFUSED, false)
+    ours(mut v, "How does the page show it?", "This writes the sentence above the picture. The rest of the page is written the same way.", "app/words.blood", "pub fn status(")?
+    v.close()
+    comparison(mut v)
+    v.close()
+}

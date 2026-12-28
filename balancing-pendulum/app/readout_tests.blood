@@ -1,9 +1,5 @@
-namespace web
+namespace app
 
-const WORLD: physics.World = physics.World {
-    cart_mass: 1.0, pole_mass: 0.2, length: 0.6, gravity: 9.81, cart_drag: 0.1, hinge_drag: 0.002
-}
-const GAINS: controller.Gains = controller.Gains { angle: 40.0, spin: 8.0, x: 3.0, speed: 4.5, max_force: 20.0 }
 
 test "running in two parts ends where one long run does" (seed: u64, mut t: std.Tape) {
     let a = physics.State { x: 0.0, speed: 0.0, angle: 0.2, spin: 0.0 }

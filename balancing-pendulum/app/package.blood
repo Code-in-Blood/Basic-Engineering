@@ -1,0 +1,13 @@
+/// The simulator page: its state, its buttons, its picture and its text. Builds to WebAssembly with no imports.
+Package {
+    name: "app"
+    entry: "app.root"
+    caps: []
+    test_caps: []
+    deps: [
+        Dep { name: "physics", caps: [] }
+        Dep { name: "controller", caps: [] }
+        Dep { name: "web", source: .Git { url: "https://github.com/anomalyco/blood-web", rev: "49f7dca595840836a4edbdd2894113de9f5e3cd0", path: "pkg/web" } }
+    ]
+    ffi: Ffi { symbols: ["bw_*"] }
+}

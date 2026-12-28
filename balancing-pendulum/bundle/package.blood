@@ -1,6 +1,10 @@
-/// Puts the page and the compiled simulator into one HTML file. Only this package may use files.
+/// Writes the finished pages. Only this package may use files.
 Package {
     name: "bundle"
     entry: "bundle.main"
     caps: [.Fs, .Stdio]
+    deps: [
+        Dep { name: "app", caps: [] }
+        Dep { name: "web", source: .Git { url: "https://github.com/anomalyco/blood-web", rev: "49f7dca595840836a4edbdd2894113de9f5e3cd0", path: "pkg/web" } }
+    ]
 }

@@ -1,4 +1,4 @@
 Workspace {
-    members: ["physics", "controller", "web", "bundle"]
+    members: ["physics", "controller", "app", "bundle"]
     toolchain: "0.0.26"
 }

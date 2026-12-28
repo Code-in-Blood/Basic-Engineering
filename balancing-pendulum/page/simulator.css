@@ -1,0 +1,63 @@
+/* The simulator page. */
+header{padding-block:28px 20px}
+header p{font-size:20px;color:var(--ink);margin:14px 0 0;max-width:none}
+main{padding-bottom:56px}
+#play{border-color:var(--red);background:var(--red);color:#fff;min-width:120px}
+#play:hover:enabled{border-color:var(--ink)}
+.lab{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px 32px;align-items:start}
+.scene{background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+#status{margin:0;max-width:none;padding:14px 20px;background:var(--red);color:#fff;font-size:18px;font-weight:600;line-height:1.4}
+#stage{display:block;width:100%;height:clamp(260px,40vh,400px);}
+.stage{position:relative;overflow:hidden}
+#grab{position:absolute;top:0;left:0;width:88px;height:88px;border-radius:50%;touch-action:none;cursor:grab}
+#grab:active{cursor:grabbing}
+.bar{display:flex;flex-wrap:wrap;gap:8px;padding:12px 20px}
+.bar+.bar{border-top:1px solid var(--line)}
+button,select{font:600 16px/1.2 "IBM Plex Sans",system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:4px;border:2px solid var(--soft);background:transparent;color:var(--ink);cursor:pointer}
+button:hover:enabled,select:hover{border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:default}
+option{background:var(--bg);color:var(--ink)}
+.speed{display:flex;align-items:center;gap:8px;font-weight:600}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0;border-top:1px solid var(--line)}
+.facts div{padding:12px 20px}
+.facts div+div{border-left:1px solid var(--line)}
+.facts dd{margin:0;font-size:18px;font-weight:600;line-height:1.35;font-variant-numeric:tabular-nums}
+dt{color:var(--soft)}
+#tries{display:grid;gap:8px}
+#tries button{display:block;width:100%;padding:10px 14px;text-align:start;border-width:1px;border-color:var(--line);background:var(--panel)}
+#tries button:hover{border-color:var(--soft)}
+#tries button[aria-pressed=true]{border-color:var(--red);box-shadow:inset 5px 0 var(--red)}
+#tries span{display:block;margin-top:2px;font-weight:400;font-size:15px;line-height:1.4;color:var(--soft)}
+section{margin-top:56px}
+.last{margin-top:24px}
+.lab section{margin:0}
+ol{margin:0 0 20px;padding-left:24px;max-width:68ch}
+li{margin-bottom:6px}
+svg{display:block;width:100%}
+.chart{height:150px}
+.chart text{fill:var(--soft);font-size:13px}
+#loop text{fill:var(--ink);font-size:15px}
+#loop .note{fill:var(--soft)}
+#loop .value{font-weight:600;font-variant-numeric:tabular-nums}
+#loop .off{opacity:.4}
+details{border-top:1px solid var(--line)}
+details:last-of-type{border-bottom:1px solid var(--line)}
+summary{padding:16px 0;font-size:18px;font-weight:600;cursor:pointer}
+summary:hover{color:var(--bright)}
+summary span{display:block;padding-left:20px;font-size:16px;font-weight:400;color:var(--soft)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 48px;padding-block:8px 28px}
+.all{grid-column:1/-1}
+h3{margin:0 0 6px;font-size:18px;line-height:1.4}
+.head{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.head output{font-size:18px;font-weight:600;white-space:nowrap}
+#parts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px 40px}
+#parts dl{margin:0}
+#parts dl div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px;padding-block:5px;border-top:1px solid var(--line)}
+#parts dd{margin:0 0 0 auto;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding-block:6px}
+.row output{font-weight:600}
+input[type=range]{grid-column:1/-1;width:100%;height:32px;margin:0;accent-color:var(--red);cursor:pointer}
+@media(max-width:1000px){.lab{grid-template-columns:minmax(0,1fr)}#tries{grid-template-columns:repeat(2,minmax(0,1fr))}#parts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){header p{font-size:18px}#tries,.two{grid-template-columns:minmax(0,1fr)}.bar{padding-inline:12px}#status{padding-inline:12px;min-height:78px}
+.facts{grid-template-columns:minmax(0,1fr)}.facts div{display:flex;justify-content:space-between;gap:12px;padding:8px 12px}.facts div+div{border-left:0;border-top:1px solid var(--line)}.facts dd{font-size:16px;text-align:end}
+#parts dl div{display:block}#parts dd{margin:0}}

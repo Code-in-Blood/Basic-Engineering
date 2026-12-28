@@ -1,0 +1,14 @@
+/* Shared by both pages. The look follows blood-lang.org: black, blood red, a poster title and code lettering. */
+:root{color-scheme:dark;--bg:#0a0a0a;--panel:#151313;--ink:#f4f2ee;--soft:#b3aea6;--line:#393533;--red:#dc1f3a;--bright:#ff4f63}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;overflow-x:clip}
+nav,header,main{padding-inline:max(16px,calc((100vw - 1200px)/2))}
+nav{display:flex;flex-wrap:wrap;gap:0 24px;background:var(--red)}
+nav a{display:flex;align-items:center;min-height:44px;color:#0a0a0a;font-weight:600;text-decoration:none}
+nav a:hover,nav a[aria-current]{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:5px}
+h1{font:400 clamp(40px,7vw,76px)/1 Anton,Impact,"Arial Narrow Bold",sans-serif;text-transform:uppercase;letter-spacing:.01em;color:var(--red);margin:0}
+h2{font:400 24px/1.2 Anton,Impact,"Arial Narrow Bold",sans-serif;letter-spacing:.02em;margin:0 0 6px}
+p{margin:0 0 12px;color:var(--soft);max-width:68ch}
+main a{color:var(--bright)}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}

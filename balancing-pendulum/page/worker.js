@@ -5,7 +5,7 @@ let on = true, held = false, shove = 0, shoveLeft = 0, motorLimit = 0;
 let owed = 0, time = 0, steps = 0;
 let low = null, rise = 0; // the energy check: lowest energy since the last touch, and biggest rise above it
 
-// Four Blood structs, one after the other: State (4 numbers), World (6), Gains (5) and Readout (7).
+// Four Blood structs, one after the other: State (4 numbers), World (6), Gains (5) and Readout (11).
 const WORLD = 4 * 8, GAINS = 10 * 8, READOUT = 15 * 8, LIMIT = 14;
 
 const touched = () => { low = null; rise = 0; };
@@ -16,10 +16,10 @@ const orders = {
   boot({ wasm, settings, start }) {
     sim = new WebAssembly.Instance(new WebAssembly.Module(wasm), {}).exports; // it imports nothing
     sim.__wasm_call_ctors?.();
-    at = sim.blood_alloc(22 * 8, 16) >>> 0;
-    mem = new Float64Array(sim.memory.buffer, at, 22);
+    at = sim.blood_alloc(26 * 8, 16) >>> 0;
+    mem = new Float64Array(sim.memory.buffer, at, 26);
     state = mem.subarray(0, 4);
-    out = mem.subarray(15, 22);
+    out = mem.subarray(15, 26);
     for (const slot in settings) orders.set({ slot: +slot, value: settings[slot] });
     on = start.on;
     state.set(start.state);
@@ -57,12 +57,12 @@ const orders = {
 
 function report() {
   sim.pendulum_read(at + READOUT, at, at + WORLD, at + GAINS, force());
-  const [motor, cartAccel, poleAccel, motion, height, motorPower, dragLoss] = out;
+  const [motor, cartAccel, poleAccel, motion, height, motorPower, dragLoss, ...asks] = out;
   const energy = motion + height;
   if (!on && !held && !shoveLeft) { low = Math.min(low ?? energy, energy); rise = Math.max(rise, energy - low); }
   postMessage({
     state: [...state], time, steps, on, held, shove: force(), rise,
-    motor, cartAccel, poleAccel, motion, height, energy, motorPower, dragLoss,
+    motor, cartAccel, poleAccel, motion, height, energy, motorPower, dragLoss, asks,
   });
 }
 

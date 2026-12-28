@@ -1,31 +1,76 @@
-/// Joins `page/index.html`, `page/worker.js` and `dist/pendulum.wasm` into `dist/pendulum.html`.
+/// Builds the web pages: `dist/pendulum.html`, with the compiled simulator inside, and `dist/about.html`.
 namespace bundle
 
-/// The text in the page that stands in for the compiled simulator, and for the worker that runs it.
+/// Text in a page that stands in for something else.
 const WASM: str = "__PENDULUM_WASM__"
 const WORKER: str = "__PENDULUM_WORKER__"
+const STYLE: str = "__STYLE__"
+/// `{{code FILE|FIRST LINE}}` stands in for the definition in FILE whose first line starts that way.
+const CODE: str = "{{code "
 
-@derive(Copy)
-struct NoSlot {}
+/// The page doesn't have the text that `what` should replace, or the code it asks for doesn't exist.
+@derive(Show)
+pub struct Missing { what: str }
 
-/// The page with the worker, and the simulator as base64 text, written into it.
-pub fn join(page: str, worker: str, wasm: [u8]) -> str fails { NoSlot } {
-    if !page.contains(WASM) || !page.contains(WORKER) { fail NoSlot {} }
-    page.replace(WORKER, worker).replace(WASM, std.enc.base64_str(wasm, .Standard))
+/// Puts `with` where the page says `slot`.
+pub fn fill(page: str, slot: str, with: str) -> str fails { Missing } {
+    if !page.contains(slot) { fail Missing { what: slot.clone() } }
+    page.replace(slot, with)
 }
 
-pub fn main() needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, NoSlot } {
-    let page = std.sys.Fs.read_text("page/index.html")?
-    let worker = std.sys.Fs.read_text("page/worker.js")?
-    let wasm = std.sys.Fs.read("dist/pendulum.wasm")?
-    std.sys.write_text("dist/pendulum.html", join(page, worker, wasm)?)?
-    std.sys.Stdio.write_out("wrote dist/pendulum.html\n")?
+pub fn escape_html(s: str) -> str {
+    s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 }
 
-test "the worker and the simulator go into the page" {
-    assert join("__PENDULUM_WORKER__ __PENDULUM_WASM__", "w", [1, 2, 3])? == "w AQID"
+/// The lines of `source` from the one that starts with `first` to the line that closes it.
+pub fn definition(source: str, first: str) -> str fails { Missing } {
+    let out: Vec<str> = []
+    for line in source.lines() {
+        if out.len() == 0 && !line.starts_with(first) { continue }
+        out.push(line.clone())
+        if line.starts_with("}") { return std.text.join(out, "\n") }
+    }
+    fail Missing { what: first.clone() }
 }
 
-test "a page with a missing slot is an error" {
-    assert (try join("__PENDULUM_WASM__", "w", [1])).is_err()
+/// Replaces every `{{code FILE|FIRST LINE}}` with that code from this project, so the page can't show old code.
+pub fn with_code(page: str) -> str needs { std.sys.Fs } fails { Missing, std.sys.IoError, std.Malformed } {
+    let pieces = page.split(CODE)
+    let out = pieces[0].clone()
+    for i in 1..pieces.len() {
+        let end = pieces[i].find("}}") ?? fail Missing { what: "}}" }
+        let slot = pieces[i][0..end].clone()
+        let ask = slot.split("|")
+        if ask.len() != 2 { fail Missing { what: "FILE|FIRST LINE" } }
+        out.push(escape_html(definition(std.sys.Fs.read_text(ask[0])?, ask[1])?))
+        out.push(pieces[i][end + 2..])
+    }
+    out
+}
+
+pub fn main() needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, Missing } {
+    let style = std.sys.Fs.read_text("page/style.css")?
+    let wasm = std.enc.base64_str(std.sys.Fs.read("dist/pendulum.wasm")?, .Standard)
+    let page = fill(std.sys.Fs.read_text("page/index.html")?, STYLE, style)?
+    page = fill(page, WORKER, std.sys.Fs.read_text("page/worker.js")?)?
+    std.sys.write_text("dist/pendulum.html", fill(page, WASM, wasm)?)?
+    let about = fill(std.sys.Fs.read_text("page/about.html")?, STYLE, style)?
+    std.sys.write_text("dist/about.html", with_code(about)?)?
+    std.sys.Stdio.write_out("wrote dist/pendulum.html and dist/about.html\n")?
+}
+
+test "a slot is filled, and a missing slot is an error" {
+    assert fill("a X b", "X", "1")? == "a 1 b"
+    assert (try fill("a b", "X", "1")).is_err()
+}
+
+test "code comes from the file, ready for a web page" {
+    provide { std.sys.MemFs } {
+        std.sys.write_text("m.blood", "/// Doc\npub fn f() -> bool {\n    1 < 2\n}\npub fn g() {}\n")?
+        assert with_code("<pre>{{code m.blood|pub fn f}}</pre>!")? == "<pre>pub fn f() -&gt; bool {\n    1 &lt; 2\n}</pre>!"
+    }
+}
+
+test "code that was renamed is an error" {
+    assert (try definition("pub fn f() {\n}\n", "pub fn old")).is_err()
 }

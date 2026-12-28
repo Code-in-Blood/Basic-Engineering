@@ -2,7 +2,7 @@
 
 A cart that keeps a pole upright, simulated in [Blood](https://github.com/anomalyco/blood) and shown on a web page. The Blood code runs live while you watch: start, pause, reset or change the speed, shove the cart, drag the pole, and tune the controller and the physics.
 
-**[Open it in your browser](https://code-in-blood.github.io/Basic-Engineering/balancing-pendulum/).** You can also download `dist/pendulum.html` and open that. It is one file and needs no server and no Blood.
+**[Open it in your browser](https://code-in-blood.github.io/Basic-Engineering/balancing-pendulum/).** You can also download the `dist` folder and open `pendulum.html`. It needs no server and no Blood.
 
 ## What's in it
 
@@ -11,9 +11,9 @@ A cart that keeps a pole upright, simulated in [Blood](https://github.com/anomal
 | `physics` | The motion of the cart and pole, their energy, and tests |
 | `controller` | Decides how hard the motor pushes. Change this one to try your own ideas |
 | `web` | The two functions the page calls, compiled to WebAssembly: one moves the simulation, one reads its values |
-| `page` | The web page, which draws and handles the buttons, and `worker.js`, which runs the Blood code |
-| `bundle` | A small Blood program that puts the page, the worker and the WebAssembly into one file |
-| `dist` | The built page |
+| `page` | The simulator page, the About page, their shared `style.css`, and `worker.js`, which runs the Blood code |
+| `bundle` | A small Blood program that builds both pages. It copies the code on the About page from the source files, so the two always match |
+| `dist` | The built pages |
 
 ## Change it and build it
 

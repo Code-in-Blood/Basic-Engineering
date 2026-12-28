@@ -2,7 +2,7 @@
 namespace web
 
 /// What the page shows besides the state itself, worked out from the state at one moment.
-@repr(C) @derive(Copy, Show)
+@repr(C) @derive(Show)
 pub struct Readout {
     /// The motor's push, in newtons.
     pub motor: f64
@@ -16,6 +16,11 @@ pub struct Readout {
     /// How fast the motor puts energy in and drag takes it out, in watts.
     pub motor_power: f64
     pub drag_loss: f64
+    /// What each measurement asks the motor for, in newtons, before the motor's limit.
+    pub from_angle: f64
+    pub from_spin: f64
+    pub from_x: f64
+    pub from_speed: f64
 }
 
 /// Moves `s` forward by `steps` steps of a millisecond. `shove` is an extra push in newtons.
@@ -27,6 +32,7 @@ pub fn run(mut s: physics.State, w: physics.World, g: controller.Gains, shove: f
 /// Everything the page shows for the state `s`.
 pub fn readout(s: physics.State, w: physics.World, g: controller.Gains, shove: f64) -> Readout {
     let motor = controller.push(s, g)
+    let parts = controller.parts(s, g)
     let change = physics.slope(s, w, motor + shove)
     Readout {
         motor
@@ -36,6 +42,10 @@ pub fn readout(s: physics.State, w: physics.World, g: controller.Gains, shove: f
         height: physics.height_energy(s, w)
         motor_power: motor * s.speed
         drag_loss: physics.drag_loss(s, w)
+        from_angle: parts.angle
+        from_spin: parts.spin
+        from_x: parts.x
+        from_speed: parts.speed
     }
 }
 

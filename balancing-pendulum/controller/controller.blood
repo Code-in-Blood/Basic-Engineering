@@ -24,10 +24,29 @@ pub fn wrap(angle: f64) -> f64 {
     std.f64.rem_euclid(angle + std.f64.PI, std.f64.TAU) - std.f64.PI
 }
 
+/// What each measurement asks the motor for, in newtons, before the motor's limit.
+@derive(Copy, Show)
+pub struct Parts {
+    pub angle: f64
+    pub spin: f64
+    pub x: f64
+    pub speed: f64
+}
+
+/// Each measurement times its gain.
+pub fn parts(s: physics.State, g: Gains) -> Parts {
+    Parts {
+        angle: g.angle * wrap(s.angle)
+        spin: g.spin * s.spin
+        x: g.x * s.x
+        speed: g.speed * s.speed
+    }
+}
+
 /// The push for this moment, in newtons. It has no `needs`, so it can only do math on its inputs.
 pub fn push(s: physics.State, g: Gains) -> f64 {
-    let lean = wrap(s.angle)
-    if lean.abs() > GIVE_UP { return 0.0 }
-    let want = g.angle * lean + g.spin * s.spin + g.x * s.x + g.speed * s.speed
+    if wrap(s.angle).abs() > GIVE_UP { return 0.0 }
+    let p = parts(s, g)
+    let want = p.angle + p.spin + p.x + p.speed
     want.clamp(-g.max_force, g.max_force)
 }

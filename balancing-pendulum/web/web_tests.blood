@@ -32,3 +32,15 @@ test "the readout's power explains the change in energy" (seed: u64, mut t: std.
     let drag = (before.drag_loss + after.drag_loss) / 2.0
     assert (gained - (motor - drag) * physics.STEP).abs() < 0.0000001
 }
+
+test "the four parts add up to the push, up to the motor's limit" (seed: u64, mut t: std.Tape) {
+    let s = physics.State {
+        x: t.pick(400).to_f64() / 100.0 - 2.0
+        speed: t.pick(400).to_f64() / 100.0 - 2.0
+        angle: t.pick(180).to_f64() / 100.0 - 0.9
+        spin: t.pick(400).to_f64() / 100.0 - 2.0
+    }
+    let r = readout(s, WORLD, GAINS, 0.0)
+    let want = r.from_angle + r.from_spin + r.from_x + r.from_speed
+    assert (r.motor - want.clamp(-GAINS.max_force, GAINS.max_force)).abs() < 0.0000001
+}

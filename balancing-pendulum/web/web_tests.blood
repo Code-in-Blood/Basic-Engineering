@@ -1,0 +1,34 @@
+namespace web
+
+const WORLD: physics.World = physics.World {
+    cart_mass: 1.0, pole_mass: 0.2, length: 0.6, gravity: 9.81, cart_drag: 0.1, hinge_drag: 0.002
+}
+const GAINS: controller.Gains = controller.Gains { angle: 40.0, spin: 8.0, x: 3.0, speed: 4.5, max_force: 20.0 }
+
+test "running in two parts ends where one long run does" (seed: u64, mut t: std.Tape) {
+    let a = physics.State { x: 0.0, speed: 0.0, angle: 0.2, spin: 0.0 }
+    let b = a
+    let split = t.pick(500).to_u32()
+    run(mut a, WORLD, GAINS, 2.0, 500)
+    run(mut b, WORLD, GAINS, 2.0, split)
+    run(mut b, WORLD, GAINS, 2.0, 500 - split)
+    assert a == b
+}
+
+test "the readout's power explains the change in energy" (seed: u64, mut t: std.Tape) {
+    let s = physics.State {
+        x: 0.0
+        speed: t.pick(200).to_f64() / 100.0 - 1.0
+        angle: t.pick(100).to_f64() / 100.0 - 0.5
+        spin: t.pick(200).to_f64() / 100.0 - 1.0
+    }
+    let before = readout(s, WORLD, GAINS, 0.0)
+    let speed = s.speed
+    run(mut s, WORLD, GAINS, 0.0, 1)
+    let after = readout(s, WORLD, GAINS, 0.0)
+    let gained = after.motion + after.height - before.motion - before.height
+    // The motor holds one push for the whole step, so its work is that push times the distance.
+    let motor = before.motor * (speed + s.speed) / 2.0
+    let drag = (before.drag_loss + after.drag_loss) / 2.0
+    assert (gained - (motor - drag) * physics.STEP).abs() < 0.0000001
+}

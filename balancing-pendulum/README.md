@@ -1,6 +1,6 @@
 # Balancing pendulum
 
-A cart that keeps a pole upright, simulated in [Blood](https://github.com/anomalyco/blood) and shown on a web page. You can shove the cart, drag the pole, and tune the controller and the physics while it runs.
+A cart that keeps a pole upright, simulated in [Blood](https://github.com/anomalyco/blood) and shown on a web page. The Blood code runs live while you watch: start, pause, reset or change the speed, shove the cart, drag the pole, and tune the controller and the physics.
 
 **[Open it in your browser](https://code-in-blood.github.io/Basic-Engineering/balancing-pendulum/).** You can also download `dist/pendulum.html` and open that. It is one file and needs no server and no Blood.
 
@@ -10,9 +10,9 @@ A cart that keeps a pole upright, simulated in [Blood](https://github.com/anomal
 |---|---|
 | `physics` | The motion of the cart and pole, their energy, and tests |
 | `controller` | Decides how hard the motor pushes. Change this one to try your own ideas |
-| `web` | The two functions the page calls, compiled to WebAssembly |
-| `page` | The web page. JavaScript only draws and handles the buttons |
-| `bundle` | A small Blood program that puts the page and the WebAssembly into one file |
+| `web` | The two functions the page calls, compiled to WebAssembly: one moves the simulation, one reads its values |
+| `page` | The web page, which draws and handles the buttons, and `worker.js`, which runs the Blood code |
+| `bundle` | A small Blood program that puts the page, the worker and the WebAssembly into one file |
 | `dist` | The built page |
 
 ## Change it and build it
@@ -34,6 +34,14 @@ Then open `dist/pendulum.html`. These commands were run on Linux only. Blood cal
 blood test --release --seeds 1000
 ```
 
+## How the live page works
+
+The Blood code runs in a Web Worker, which is a background thread, so a slow controller can't freeze the buttons.
+
+For each frame, the page asks the worker to move the simulation forward by the time that has passed, multiplied by the chosen speed. The worker runs that many steps of a millisecond in Blood and sends back the new state. The page draws that state and calculates no physics of its own.
+
+The page never has more than one request waiting, so work can't pile up. It sends none while the simulation is paused or the tab is hidden, and it ends the worker when you leave the page. If a controller takes longer than about 2 seconds to answer, the page stops the worker and tells you.
+
 ## The energy rule
 
 With the controller off and nobody pushing, the total energy must never increase. Drag can only take energy out. The test `with no push, energy never increases` checks this on random carts, poles and starting positions.
@@ -54,4 +62,4 @@ Three things enforce this:
 - `controller/package.blood` says `caps: []` and has no `ffi`, so the package can't open that access itself or call C.
 - The WebAssembly file imports nothing, so the browser gives it no way out.
 
-This doesn't stop a controller that is wrong or that never finishes. Someone who can edit the `package.blood` files can also loosen the limits, so check changes to those files.
+This doesn't stop a controller that is wrong or that never finishes, although the page does stop one that hangs. Someone who can edit the `package.blood` files can also loosen the limits, so check changes to those files.

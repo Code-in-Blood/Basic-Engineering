@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Balancing pendulum</title>
+<meta name="claude:search" content="An interactive cart and pole physics simulator, also known as an inverted pendulum or cartpole. The viewer shoves or drags a pole balanced on a moving cart and tunes the controller, motor and physics with sliders, while charts show the lean and the energy. The scene is a cart on a rail over a bright yellow field.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@110,700&family=Inter:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--stage:light-dark(#ffc931,#33270a);--ink:light-dark(#1c1a14,#f6eed8);--bg:light-dark(#fff,#16130c);--soft:light-dark(#5e594b,#b8ae94);--line:light-dark(#e2ddcf,#3b3422);--pole:light-dark(#d62f1f,#ff6b52);--cart:light-dark(#1c1a14,#ffc931);--hub:light-dark(#fff,#33270a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+header,main{padding-inline:max(16px,calc((100vw - 1200px)/2))}
+header{background:var(--stage);padding-top:20px}
+.top{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline;justify-content:space-between}
+h1{font:700 clamp(28px,4.5vw,44px)/1.05 Archivo,system-ui,sans-serif;font-stretch:110%;margin:0}
+h2{font:700 20px/1.2 Archivo,system-ui,sans-serif;margin:0 0 4px}
+#status{margin:0;font-weight:600;color:var(--ink)}
+#stage{display:block;width:100%;height:clamp(260px,42vh,420px);touch-action:pan-y;cursor:grab}
+#stage.held{cursor:grabbing}
+.bar{display:flex;flex-wrap:wrap;gap:8px;padding-block:12px 16px}
+button,select{font:600 16px/1 Inter,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--stage)}
+option{background:var(--bg);color:var(--ink)}
+:focus-visible{outline:3px solid var(--pole);outline-offset:2px}
+main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px 48px;padding-block:28px 48px}
+.head{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.head output{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+p{margin:0 0 12px;color:var(--soft);max-width:65ch}
+svg{display:block;width:100%;height:150px}
+svg text{fill:var(--soft);font-size:13px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding-block:6px}
+.row output{font-weight:600;font-variant-numeric:tabular-nums}
+input[type=range]{grid-column:1/-1;width:100%;height:32px;margin:0;accent-color:var(--pole);cursor:pointer}
+.wide{grid-column:1/-1}
+@media(max-width:640px){main{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top"><h1>Balancing pendulum</h1><p id="status" role="status">Loading</p></div>
+  <canvas id="stage" role="img" aria-label="A pole hinged to a cart on a rail"></canvas>
+  <div class="bar">
+    <button id="motor" aria-pressed="true">Controller on</button>
+    <button id="left">Shove left</button>
+    <button id="right">Shove right</button>
+    <button id="stand">Stand it up</button>
+    <button id="pause" aria-pressed="false">Pause</button>
+    <select id="preset" aria-label="Try a setup"></select>
+  </div>
+</header>
+<main>
+  <section><div class="head"><h2>Lean from upright</h2><output id="leanNow"></output></div><svg id="leanChart" role="img" aria-label="Lean over the last 10 seconds"></svg></section>
+  <section><div class="head"><h2>Total energy</h2><output id="energyNow"></output></div><svg id="energyChart" role="img" aria-label="Energy over the last 10 seconds"></svg></section>
+  <section class="wide"><p id="rule"></p></section>
+  <section><h2>Controller</h2><p>How hard the motor reacts to each thing it measures.</p><div id="gains"></div></section>
+  <section><h2>Physics</h2><p>The cart, the pole and the world they are in.</p><div id="world"></div></section>
+  <p class="wide">You can also drag the red ball, or press the left and right arrow keys to shove. The motion, the energy and the controller are computed by a Blood program compiled to WebAssembly. JavaScript only draws the page.</p>
+</main>
+<script type="module">
+{
+const $ = id => document.getElementById(id);
+
+// The compiled Blood program. It imports nothing, so it can only read and write its own memory.
+const bytes = Uint8Array.from(atob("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BiACNgIQCwJAAkAgAkUNACACIAY2AhQMAQsgBEEeIARnIgJrdkEBcSACQQF0a0E0aiICQQJ0QbyBwIAAaiAGNgIAIAYNAEEAQQApA5iDwIAAQn4gAq2JgzcDmIPAgAALIAQgAGohAAsCQCAAIAVqIgJBACgCtIHAgABPDQAgAigCACIEQQFxDQAgAigCECEGAkAgAigCFCICRQ0AIAIgBjYCEAsgBEFwcSEEAkACQCAGRQ0AIAYgAjYCFAwBCyAEQR4gBGciBmt2QQFxIAZBAXRrQTRqIgZBAnRBvIHAgABqIAI2AgAgAg0AQQBBACkDmIPAgABCfiAGrYmDNwOYg8CAAAsgBCAAaiIAIAVqIQILIAVBADYCDCAFIABBAnI2AgAgAkF8aiAANgIAIAUgAEEeIABnIgZrdkEBcSAGQQF0a0E0aiIGQQJ0QbyBwIAAaiIEKAIAIgA2AhQgBUEANgIQIAQgBTYCAAJAIABFDQAgACAFNgIQC0EAQQApA5iDwIAAQgEgBq2GhDcDmIPAgAACQEEAKAK0gcCAACACRw0AQQAgBTYCuIHAgAAPCyACIAIoAgBBfXEgBUVBAXRyNgIACw8LEIOAgIAAAAsJABCKgICAAAALDAAgACABEIGAgIAACwoAIAAQgoCAgAALCABBoIPAgAAL7QMEA34BfwF+AX8CQAJAIAG9IgJCAYYiA0L/////////D3xCgICAgICAgBBUDQAgAL0iBEI0iKdB/w9xIgVB/w9HDQELIAAgAaIiACAAow8LAkACQAJAIARCAYYiBiADVg0AIAYgA1INAQwCCyACQjSIp0H/D3EhByAEQv////////8HgyEDAkACQCAFDQBBDCADeSIGp2shBSADIAZC9f///w98Qv////8Pg4YhAwwBCyADQoCAgICAgIAIhCEDCyACQv////////8HgyECAkACQCAHDQBBDCACeSIGp2shByACIAZC9f///w98Qv////8Pg4YhAgwBCyACQoCAgICAgIAIhCECCwJAIAUgB0wNAANAIAMgAlENAyADIAMgAn0iBiAGQgBTG0IBhiEDIAVBf2oiBSAHSg0ACyAHIQULIAMgAlENAQJAAkAgAyADIAJ9IgIgAkIAUxsiA0L/////////B1gNACADIQIMAQsDQCAFQX9qIQUgA0KAgICAgICABFQhByADQgGGIgIhAyAHDQALCyAEQoCAgICAgICAgH+DIQMCQAJAIAVBAUgNACAFrUI0hiACQoCAgICAgIB4fIQhAgwBCyACQQEgBWutiCECCyACIAOEvyEACyAADwsgAEQAAAAAAAAAAKILNgBBACAANgKgg8CAAEEAIAI2AqSDwIAAQQAgATYCqIPAgABBAEEANgKsg8CAABCJgICAAAAAC1wBAn9BAEIANwPIh8CAAEEAQgA3A9CHwIAAQQBBADoA2IfAgABBACgCwIfAgAAhAEEAQQA2AsCHwIAAAkAgAEUNAEEAKALch8CAACIBRQ0AIAAgARGAgICAAAALC6UBAQV/QQAhAEEAKAKMgMCAAEGMgMCAAGoiAS0AACECQQAoApCAwIAAIQMCQAJAIAJBAUcNACABKAAAQYGEyQFGDQELA0AgASAAaiECIABBAWoiBCEAIAItAAANAAtBAEETNgKgg8CAAEEAIAM2AqSDwIAAQQAgATYCqIPAgABBACAEQX9qNgKsg8CAABCJgICAAAAAC0ETIAEoAAQgAxCIgICAAAALDwBBBCAAIAEQiICAgAAACw8AQQUgACABEIiAgIAAAAsPAEEJIAAgARCIgICAAAALXgEBfwJAQQAoAuCHwIAAIgFFDQADQCABKQMIIABUDQFB4IfAgAAgASgCADYCACABKAIQIAEpAxggASgCIBGBgICAAABB4IfAgAAoAgAiAQ0ACwtBACAANwO4g8CAAAszAQF/AkBBACgCsIPAgAAiAEUNAEGwg8CAAEEANgIAQQBCADcDuIPAgAAgABCCgICAAAsLLwEBf0EAKALoh8CAACEDIAAgATYCICAAIAI3AxggACADNgIAQQAgADYC6IfAgAALEABBACAAKAIANgLoh8CAAAuSAwMCfwJ+B3wjgICAgABB8ABrIgIkgICAgAAgAkEQakEAKAKwg8CAACIDRUEAKQO4g8CAACIEEJCAgIAAIAJBACkD4IXAgAAiBTcDCAJAIAVQDQBBwIPAgABCADcDoAILAkACQCAARQ0AIAFFDQEgASsDECEGIAErAwghByAAKwMQEJaAgIAAIQggASsDGCEJIAArAxghCiAAKwMIIQsgASsDACEMAkBBsIPAgAAoAgBFDQACQAJAQQAoAuCHwIAADQBBuIPAgAAgBDcDAAwBCyAEEI6AgIAACyADDQAQj4CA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"), c => c.charCodeAt(0));
+const { instance } = await WebAssembly.instantiate(bytes, {});
+const sim = instance.exports;
+sim.__wasm_call_ctors?.();
+
+// Three Blood structs, one after the other: State (4 numbers), World (6) and Gains (5).
+const at = sim.blood_alloc(15 * 8, 16) >>> 0;
+const mem = new Float64Array(sim.memory.buffer, at, 15);
+const state = mem.subarray(0, 4), WORLD = at + 32, GAINS = at + 80;
+const [X, SPEED, ANGLE, SPIN] = [0, 1, 2, 3];
+
+// slot in memory, name, unit, min, max, step, starting value
+const sliders = {
+  gains: [
+    [10, 'Reaction to lean', 'N/rad', 0, 120, 1, 40],
+    [11, 'Reaction to lean speed', 'N·s/rad', 0, 30, .5, 8],
+    [12, 'Pull back to the middle', 'N/m', 0, 20, .5, 3],
+    [13, 'Reaction to cart speed', 'N·s/m', 0, 20, .5, 4.5],
+    [14, 'Strongest push', 'N', 1, 60, 1, 20],
+  ],
+  world: [
+    [6, 'Pole length', 'm', .2, 1.2, .05, .6],
+    [5, 'Ball mass', 'kg', .05, 2, .05, .2],
+    [4, 'Cart mass', 'kg', .2, 5, .1, 1],
+    [7, 'Gravity', 'm/s²', 0, 25, .01, 9.81],
+    [8, 'Cart drag', 'N·s/m', 0, 2, .05, .1],
+    [9, 'Hinge drag', 'N·m·s/rad', 0, .1, .001, .002],
+  ],
+};
+const all = [...sliders.gains, ...sliders.world];
+const presets = {
+  'Starting setup': {},
+  'Weak motor': { 14: 2 },
+  'Shaky controller': { 10: 30, 11: 2, 12: 1, 13: 2 },
+  'Short pole': { 6: .25 },
+  'On the Moon': { 7: 1.62 },
+  'No drag at all': { 8: 0, 9: 0 },
+};
+$('preset').innerHTML = '<option value="" hidden>Custom setup</option>' + Object.keys(presets).map(p => `<option>${p}</option>`).join('');
+
+let on = true, paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let motor = 0, shove = 0, shoveLeft = 0, held = false, clock = 0, camera = 0, last = 0, owed = 0;
+let low = null, rise = 0;   // the energy check: lowest energy since the last touch, and biggest rise above it
+let trail = [];
+const values = {};
+
+function save() { try { localStorage.setItem('pendulum', JSON.stringify(values)); } catch {} }
+function put(slot, v) {
+  values[slot] = v;
+  mem[slot] = v;
+  if (slot === 14 && !on) mem[14] = 0;
+  $('s' + slot).value = v;
+  $('o' + slot).textContent = `${v} ${all.find(s => s[0] === slot)[2]}`;
+  touched();
+}
+function touched() { low = null; rise = 0; }
+
+for (const group in sliders) {
+  $(group).innerHTML = sliders[group].map(([slot, name, , min, max, step]) =>
+    `<div class="row"><label for="s${slot}">${name}</label><output id="o${slot}" for="s${slot}"></output><input type="range" id="s${slot}" min="${min}" max="${max}" step="${step}"></div>`).join('');
+}
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem('pendulum')) || {}; } catch {}
+for (const [slot, , , min, max, , start] of all) {
+  const v = saved[slot];
+  put(slot, v >= min && v <= max ? v : start);
+  $('s' + slot).addEventListener('input', e => { put(slot, +e.target.value); $('preset').value = ''; save(); });
+}
+$('preset').value = all.every(s => values[s[0]] === s[6]) ? 'Starting setup' : '';
+
+function stand(angle = .2) {
+  state.set([0, 0, angle, 0]);
+  camera = 0; shoveLeft = 0; trail = []; clock = 0;
+  touched();
+}
+function push(force) { if (!paused) { shove = force; shoveLeft = 100; touched(); } }
+function setMotor(v) {
+  on = v;
+  mem[14] = on ? values[14] : 0;
+  $('motor').setAttribute('aria-pressed', on);
+  $('motor').textContent = on ? 'Controller on' : 'Controller off';
+  touched();
+}
+function setPaused(v) { paused = v; $('pause').setAttribute('aria-pressed', v); $('pause').textContent = v ? 'Resume' : 'Pause'; }
+$('motor').onclick = () => setMotor(!on);
+$('left').onclick = () => push(-8);
+$('right').onclick = () => push(8);
+$('stand').onclick = () => stand();
+$('pause').onclick = () => setPaused(!paused);
+$('preset').onchange = e => {
+  const p = presets[e.target.value];
+  for (const s of all) put(s[0], p[s[0]] ?? s[6]);
+  save();
+  setMotor(true);
+  stand();
+};
+addEventListener('keydown', e => {
+  if (e.target.matches('input,select')) return;
+  if (e.key === 'ArrowLeft') push(-8); else if (e.key === 'ArrowRight') push(8); else return;
+  e.preventDefault();
+});
+
+// Drawing
+const cv = $('stage'), g = cv.getContext('2d');
+const colour = name => { cv.style.color = `var(--${name})`; return getComputedStyle(cv).color; };
+function view() {
+  const w = cv.clientWidth, h = cv.clientHeight, len = values[6];
+  const scale = Math.min(w / 3.4, (h - 60) / (2 * len + .3));
+  return { w, h, scale, len, rail: h - 34 - Math.max(0, len * scale - 20), cx: w / 2 + (state[X] - camera) * scale };
+}
+function draw() {
+  const dpr = devicePixelRatio || 1, { w, h, scale, len, rail, cx } = view();
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  const ink = colour('ink'), pole = colour('pole'), cart = colour('cart'), hub = colour('hub');
+  g.fillStyle = ink; g.strokeStyle = ink;
+  g.fillRect(0, rail + 14, w, 4);
+  g.font = '13px Inter,system-ui,sans-serif'; g.textAlign = 'center';
+  const reach = w / 2 / scale;
+  for (let m = Math.ceil((camera - reach) * 2); m <= (camera + reach) * 2; m++) {
+    const px = w / 2 + (m / 2 - camera) * scale;
+    g.fillRect(px - 1, rail + 18, 2, m % 2 ? 5 : 9);
+    if (m % 2 === 0) g.fillText(`${m / 2} m`, px, rail + 40);
+  }
+  const cw = 92, bx = cx + Math.sin(state[ANGLE]) * len * scale, by = rail - 14 - Math.cos(state[ANGLE]) * len * scale;
+  g.fillStyle = cart;
+  g.beginPath(); g.roundRect(cx - cw / 2, rail - 28, cw, 30, 7); g.fill();
+  for (const d of [-26, 26]) {
+    g.fillStyle = cart; g.beginPath(); g.arc(cx + d, rail + 4, 10, 0, 7); g.fill();
+    g.fillStyle = hub; g.beginPath(); g.arc(cx + d, rail + 4, 4, 0, 7); g.fill();
+  }
+  const force = motor + (shoveLeft > 0 ? shove : 0);
+  if (!paused && !held && Math.abs(force) > .15) {
+    const dir = Math.sign(force), from = cx + dir * (cw / 2 + 8), to = from + dir * Math.min(120, 8 + Math.abs(force) * 7);
+    g.strokeStyle = g.fillStyle = ink; g.lineWidth = 4; g.lineCap = 'butt';
+    g.beginPath(); g.moveTo(from, rail - 13); g.lineTo(to, rail - 13); g.stroke();
+    g.beginPath(); g.moveTo(to + dir * 12, rail - 13); g.lineTo(to, rail - 21); g.lineTo(to, rail - 5); g.fill();
+  }
+  g.strokeStyle = pole; g.lineWidth = 8; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(cx, rail - 14); g.lineTo(bx, by); g.stroke();
+  g.fillStyle = hub; g.beginPath(); g.arc(cx, rail - 14, 5, 0, 7); g.fill();
+  g.fillStyle = pole; g.beginPath(); g.arc(bx, by, 11 + 9 * Math.cbrt(values[5]), 0, 7); g.fill();
+}
+
+const SPAN = 10;
+const hover = {};
+function chart(id, key, unit, floor) {
+  const svg = $(id), w = svg.clientWidth, h = svg.clientHeight, L = 52, R = w - 6, T = 10, B = h - 22;
+  const ys = trail.map(p => p[key]);
+  let lo = Math.min(floor[0], ...ys), hi = Math.max(floor[1], ...ys);
+  const step = [1, 2, 5, 10, 15, 30, 45, 90, 180, 360, 720, 1440].find(s => (hi - lo) / s <= 3) ?? (hi - lo) / 3;
+  lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+  const x = t => R - (clock - t) / SPAN * (R - L), y = v => B - (v - lo) / (hi - lo) * (B - T);
+  let out = '';
+  for (let v = lo; v <= hi + 1e-9; v += step) out += `<line x1="${L}" x2="${R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${+v.toFixed(1)}${unit}</text>`;
+  out += `<text x="${L}" y="${h - 3}">10 s ago</text><text x="${R}" y="${h - 3}" text-anchor="end">now</text>`;
+  if (trail.length > 1) out += `<polyline fill="none" stroke="var(--pole)" stroke-width="2" stroke-linejoin="round" points="${trail.map(p => `${x(p.t).toFixed(1)},${y(p[key]).toFixed(1)}`).join(' ')}"/>`;
+  let shown = { lean: state[ANGLE] * 180 / Math.PI, energy: sim.pendulum_energy(at, WORLD) };
+  if (hover[id] != null && trail.length) {
+    const t = clock - (R - hover[id]) / (R - L) * SPAN;
+    shown = trail.reduce((a, b) => Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a);
+    out += `<line x1="${x(shown.t)}" x2="${x(shown.t)}" y1="${T}" y2="${B}" stroke="var(--soft)"/><circle cx="${x(shown.t)}" cy="${y(shown[key])}" r="4" fill="var(--pole)"/>`;
+  }
+  svg.innerHTML = out;
+  return shown[key];
+}
+for (const id of ['leanChart', 'energyChart']) {
+  $(id).addEventListener('pointermove', e => { hover[id] = e.clientX - $(id).getBoundingClientRect().left; });
+  $(id).addEventListener('pointerleave', () => { hover[id] = null; });
+}
+
+// Dragging the ball
+function aim(e) {
+  const box = cv.getBoundingClientRect(), { rail, cx } = view();
+  return Math.atan2(e.clientX - box.left - cx, rail - 14 - (e.clientY - box.top));
+}
+cv.addEventListener('pointerdown', e => {
+  const box = cv.getBoundingClientRect(), { rail, cx, len, scale } = view();
+  const bx = cx + Math.sin(state[ANGLE]) * len * scale, by = rail - 14 - Math.cos(state[ANGLE]) * len * scale;
+  if (Math.hypot(e.clientX - box.left - bx, e.clientY - box.top - by) > 44) return;
+  held = true; cv.classList.add('held'); cv.setPointerCapture(e.pointerId);
+});
+cv.addEventListener('touchmove', e => { if (held) e.preventDefault(); }, { passive: false });
+cv.addEventListener('pointermove', e => { if (held) { state[ANGLE] = aim(e); state[SPIN] = state[SPEED] = 0; } });
+const drop = () => { held = false; cv.classList.remove('held'); touched(); };
+cv.addEventListener('pointerup', drop);
+cv.addEventListener('pointercancel', drop);
+
+const fixed = (v, digits) => v.toFixed(digits).replace(/^-(?=[0.]*$)/, '');
+const set = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
+function say() {
+  const lean = Math.abs(Math.atan2(Math.sin(state[ANGLE]), Math.cos(state[ANGLE])));
+  set('status', paused ? 'Paused' : held ? 'Holding the pole' : lean > 1 ? (on ? 'Fell over. Stand it up to try again' : 'Fell over')
+    : !on ? 'Falling freely' : lean < .02 && Math.abs(state[SPIN]) < .05 && Math.abs(state[X]) < .05 ? 'Balanced' : 'Correcting');
+  set('rule', on ? 'The motor can add energy, so the energy can go up or down while the controller is on. Turn the controller off to check the rule that energy never increases.'
+    : rise > 1e-6 ? `The energy rose by ${rise.toExponential(1)} J with the controller off, which should not happen.`
+    : 'The controller is off, so nothing adds energy except your shoves. The energy has not increased since you last touched anything.');
+}
+
+function frame(now) {
+  const dt = Math.min(50, now - last); last = now;
+  if (!paused && !held) {
+    owed += dt;
+    let steps = Math.floor(owed); owed -= steps;
+    clock += steps / 1000;
+    const pushed = Math.min(steps, shoveLeft);
+    if (pushed) { motor = sim.pendulum_run(at, WORLD, GAINS, shove, pushed); shoveLeft -= pushed; steps -= pushed; touched(); }
+    if (steps) motor = sim.pendulum_run(at, WORLD, GAINS, 0, steps);
+    const energy = sim.pendulum_energy(at, WORLD);
+    if (!on && !shoveLeft) { low = Math.min(low ?? energy, energy); rise = Math.max(rise, energy - low); }
+    trail.push({ t: clock, lean: state[ANGLE] * 180 / Math.PI, energy });
+    while (trail[0].t < clock - SPAN) trail.shift();
+    if (Math.abs(state[X] - camera) > .9) camera = state[X] - Math.sign(state[X] - camera) * .9;
+    else camera += (0 - camera) * Math.min(1, dt / 800) * (Math.abs(state[X]) < .9 ? 1 : 0);
+  }
+  draw();
+  set('leanNow', `${fixed(chart('leanChart', 'lean', '°', [-10, 10]), 1)}°`);
+  set('energyNow', `${fixed(chart('energyChart', 'energy', ' J', [0, 1]), 3)} J`);
+  say();
+  requestAnimationFrame(frame);
+}
+setPaused(paused);
+stand();
+draw();
+requestAnimationFrame(t => { last = t; frame(t); });
+}
+</script>
+</body>
+</html>

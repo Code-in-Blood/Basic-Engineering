@@ -1,0 +1,8 @@
+/// The balancing controller. `caps: []` and no `ffi`: the compiler refuses a controller that opens
+/// files, uses the network, reads the clock or calls C.
+Package {
+    name: "controller"
+    caps: []
+    test_caps: []
+    deps: [Dep { name: "physics", caps: [] }]
+}

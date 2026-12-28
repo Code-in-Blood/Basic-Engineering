@@ -1,0 +1,6 @@
+/// The cart, the pole and the integrator. Pure math: it can't reach files, the network or a clock.
+Package {
+    name: "physics"
+    caps: []
+    test_caps: []
+}

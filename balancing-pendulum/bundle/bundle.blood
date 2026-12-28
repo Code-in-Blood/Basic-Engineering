@@ -1,0 +1,29 @@
+/// Joins `page/index.html` and `dist/pendulum.wasm` into `dist/pendulum.html`.
+namespace bundle
+
+/// The text in the page that stands in for the compiled simulator.
+const SLOT: str = "__PENDULUM_WASM__"
+
+@derive(Copy)
+struct NoSlot {}
+
+/// The page with the simulator written into it as base64 text.
+pub fn join(page: str, wasm: [u8]) -> str fails { NoSlot } {
+    if !page.contains(SLOT) { fail NoSlot {} }
+    page.replace(SLOT, std.enc.base64_str(wasm, .Standard))
+}
+
+pub fn main() needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, NoSlot } {
+    let page = std.sys.Fs.read_text("page/index.html")?
+    let wasm = std.sys.Fs.read("dist/pendulum.wasm")?
+    std.sys.write_text("dist/pendulum.html", join(page, wasm)?)?
+    std.sys.Stdio.write_out("wrote dist/pendulum.html\n")?
+}
+
+test "the simulator goes into the page" {
+    assert join("a __PENDULUM_WASM__ b", [1, 2, 3])? == "a AQID b"
+}
+
+test "a page with no slot is an error" {
+    assert (try join("a", [1])).is_err()
+}

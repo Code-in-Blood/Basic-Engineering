@@ -1,0 +1,17 @@
+/// The functions the web page calls. The page owns the memory and passes pointers to it.
+namespace web
+
+/// Moves `s` forward by `steps` steps of a millisecond. `shove` is an extra push in newtons.
+/// Returns the motor's last push.
+@export("pendulum_run")
+pub fn run(mut s: physics.State, w: physics.World, g: controller.Gains, shove: f64, steps: u32) -> f64 {
+    let motor = 0.0
+    for _ in 0..steps {
+        motor = controller.push(s, g)
+        s = physics.step(s, w, motor + shove)
+    }
+    motor
+}
+
+@export("pendulum_energy")
+pub fn energy(s: physics.State, w: physics.World) -> f64 { physics.energy(s, w) }

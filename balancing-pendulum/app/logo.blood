@@ -1,0 +1,32 @@
+/// The logo: the red drop balancing on its cart, on a black tile.
+namespace app
+
+fn shape(mut v: web.View<web.NoMsg>, tag: str, pairs: [(str, str)]) {
+    v.svg_el(tag) { v =>
+        for i in 0..pairs.len() { v.attr(pairs[i].0, pairs[i].1) }
+    }
+}
+
+/// Draws the logo at `size` pixels. The build also saves it as `images/logo.svg`.
+pub fn logo(mut v: web.View<web.NoMsg>, size: str) {
+    v.svg("0 0 64 64") { v =>
+        v.attr("xmlns", "http://www.w3.org/2000/svg")
+        v.width_attr(size)
+        v.height_attr(size)
+        v.aria_hidden()
+        shape(mut v, "rect", [("width", "64"), ("height", "64"), ("rx", "13"), ("fill", "#0a0a0a")])
+        shape(mut v, "rect", [("x", "11"), ("y", "43"), ("width", "36"), ("height", "9"), ("rx", "3"), ("fill", "#f4f2ee")])
+        for x in [20u32, 38] {
+            shape(mut v, "circle", [("cx", "$x"), ("cy", "53"), ("r", "5.5"), ("fill", "#f4f2ee")])
+            shape(mut v, "circle", [("cx", "$x"), ("cy", "53"), ("r", "2"), ("fill", "#0a0a0a")])
+        }
+        // The pole leans 18 degrees, so the logo is caught in the act.
+        v.svg_g { v =>
+            v.attr("transform", "rotate(18 29 46)")
+            v.attr("fill", "#dc1f3a")
+            shape(mut v, "rect", [("x", "27"), ("y", "20"), ("width", "4"), ("height", "27")])
+            shape(mut v, "path", [("d", "M29 4 36 14.6A8.4 8.4 0 1 1 22 14.6Z")])
+        }
+        shape(mut v, "circle", [("cx", "29"), ("cy", "46"), ("r", "2.2"), ("fill", "#0a0a0a")])
+    }
+}

@@ -1,4 +1,8 @@
 /* Shared by both pages. The look follows blood-lang.org: black, blood red, and a poster title. */
+@font-face{font-family:"Anton";font-weight:400;font-display:swap;src:url(fonts/anton.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Sans";font-weight:400 600;font-display:swap;src:url(fonts/plex-sans.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-weight:400;font-display:swap;src:url(fonts/plex-mono-400.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-weight:600;font-display:swap;src:url(fonts/plex-mono-600.woff2) format("woff2")}
 :root{color-scheme:dark;--bg:#0a0a0a;--panel:#151313;--ink:#f4f2ee;--soft:#b3aea6;--line:#393533;--red:#dc1f3a;--bright:#ff4f63}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:24px}
@@ -12,3 +16,5 @@ h2{font:400 28px/1.2 Anton,Impact,"Arial Narrow Bold",sans-serif;letter-spacing:
 p{margin:0 0 12px;color:var(--soft);max-width:68ch}
 main a{color:var(--bright)}
 :focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.title{display:flex;align-items:center;gap:clamp(12px,2vw,20px)}
+.title svg{flex:none;width:clamp(72px,8vw,88px);height:auto}

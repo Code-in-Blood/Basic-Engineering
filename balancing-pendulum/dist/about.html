@@ -3,12 +3,34 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>About the pendulum</title>
-<meta name="description" content="How the balancing pendulum works, with its Blood code.">
+<title>How the Balancing Pendulum works: code and comparison</title>
+<meta name="description" content="How an inverted pendulum stays upright, explained in plain words, with its Blood code and a comparison with Gymnasium CartPole, MuJoCo and Matter.js.">
+<meta name="theme-color" content="#dc1f3a">
 <meta name="color-scheme" content="dark">
-<meta name="claude:search" content="Explains the balancing pendulum simulator: excerpts of its Blood source code with notes, and a comparison table with Gymnasium&#39;s CartPole, MuJoCo and Matter.js. Black page with blood red accents and code blocks.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&amp;family=IBM+Plex+Mono:wght@400;600&amp;family=IBM+Plex+Sans:wght@400;600&amp;display=swap">
+<link rel="canonical" href="https://code-in-blood.github.io/Basic-Engineering/balancing-pendulum/dist/about.html">
+<link rel="icon" href="images/logo.svg" type="image/svg+xml" sizes="any">
+<link rel="icon" href="images/logo-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="images/logo-180.png" sizes="180x180">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Balancing pendulum">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="How the Balancing Pendulum works: code and comparison">
+<meta property="og:description" content="How an inverted pendulum stays upright, explained in plain words, with its Blood code and a comparison with Gymnasium CartPole, MuJoCo and Matter.js.">
+<meta property="og:url" content="https://code-in-blood.github.io/Basic-Engineering/balancing-pendulum/dist/about.html">
+<meta property="og:image" content="https://code-in-blood.github.io/Basic-Engineering/balancing-pendulum/dist/images/preview.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The logo of the balancing pendulum: a red drop on a pole, leaning on a white cart">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="How the Balancing Pendulum works: code and comparison">
+<meta name="twitter:description" content="How an inverted pendulum stays upright, explained in plain words, with its Blood code and a comparison with Gymnasium CartPole, MuJoCo and Matter.js.">
+<meta name="twitter:image" content="https://code-in-blood.github.io/Basic-Engineering/balancing-pendulum/dist/images/preview.png">
 <style>@view-transition{navigation:auto}/* Shared by both pages. The look follows blood-lang.org: black, blood red, and a poster title. */
+@font-face{font-family:"Anton";font-weight:400;font-display:swap;src:url(fonts/anton.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Sans";font-weight:400 600;font-display:swap;src:url(fonts/plex-sans.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-weight:400;font-display:swap;src:url(fonts/plex-mono-400.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-weight:600;font-display:swap;src:url(fonts/plex-mono-600.woff2) format("woff2")}
 :root{color-scheme:dark;--bg:#0a0a0a;--panel:#151313;--ink:#f4f2ee;--soft:#b3aea6;--line:#393533;--red:#dc1f3a;--bright:#ff4f63}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:24px}
@@ -22,6 +44,8 @@ h2{font:400 28px/1.2 Anton,Impact,"Arial Narrow Bold",sans-serif;letter-spacing:
 p{margin:0 0 12px;color:var(--soft);max-width:68ch}
 main a{color:var(--bright)}
 :focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.title{display:flex;align-items:center;gap:clamp(12px,2vw,20px)}
+.title svg{flex:none;width:clamp(72px,8vw,88px);height:auto}
 /* The About page. */
 header{padding-top:28px}
 header p{margin:16px 0 0;color:var(--ink);font-size:20px}
@@ -43,9 +67,9 @@ td{color:var(--soft)}td:nth-child(2){color:var(--ink)}
 @media(max-width:900px){.bit{grid-template-columns:minmax(0,1fr)}
 thead{display:none}tr,tbody th,td{display:block}tr{border-top:3px solid var(--red);padding-block:12px}tbody th{font-size:18px}th,td{border:0;padding:4px 0}td::before{content:attr(data-l);display:block;color:var(--bright);font-weight:600;font-size:14px}}
 </style>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23dc1f3a' d='M16 1 25 15a11 11 0 1 1-18 0Z'/%3E%3C/svg%3E"></head>
+</head>
 <body>
-<nav aria-label="Main"><a href="pendulum.html">Simulator</a><a href="about.html" aria-current="page">About</a><a href="https://blood-lang.org/">Blood language</a><a href="https://code-in-blood.github.io/Tutorial-in-Blood/chapters/00-setup/">Blood tutorial</a><a href="https://github.com/Code-in-Blood/Basic-Engineering/tree/main/balancing-pendulum">Source code</a></nav><header><h1>About</h1><p>Balancing a pole on a moving cart is a classic engineering puzzle. The same idea helps keep a self-balancing scooter upright and a rocket pointing up.</p></header><main><section><h2>What is running?</h2><p>A program written in <a href="https://blood-lang.org/">Blood</a>, a new programming language. It works out how the cart and pole move and how hard the motor should push. It also draws the picture, writes the text and answers the buttons. It runs inside your browser, not on a server.</p><p>A Blood program can&#39;t reach a web page by itself, so a ready-made script from <a href="https://github.com/anomalyco/blood-web">blood-web</a> passes its instructions to the browser. The colours and layout are CSS, the usual language for that.</p><p>New to Blood? <a href="https://code-in-blood.github.io/Tutorial-in-Blood/chapters/00-setup/">Start the tutorial at chapter 0</a>.</p></section><section><h2>A look at the code</h2><p>You don&#39;t need to read code to follow this. Each piece has a short note on what it does. The code is copied from the simulator itself.</p><div class="bit"><div><h3>How hard should the motor push?</h3><p>This is the whole recipe. It adds up four reactions and stays within the strength of the motor. If the pole leans more than 57°, it gives up.</p><small>controller/controller.blood</small></div><pre><code><span class="k">pub</span> <span class="k">fn</span> push(s: physics.State, g: Gains) -&gt; f64 {
+<nav aria-label="Main"><a href="pendulum.html">Simulator</a><a href="about.html" aria-current="page">About</a><a href="https://blood-lang.org/">Blood language</a><a href="https://code-in-blood.github.io/Tutorial-in-Blood/chapters/00-setup/">Blood tutorial</a><a href="https://github.com/Code-in-Blood/Basic-Engineering/tree/main/balancing-pendulum">Source code</a></nav><header><div class="title"><svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" width="88" height="88" aria-hidden="true"><rect width="64" height="64" rx="13" fill="#0a0a0a"></rect><rect x="11" y="43" width="36" height="9" rx="3" fill="#f4f2ee"></rect><circle cx="20" cy="53" r="5.5" fill="#f4f2ee"></circle><circle cx="20" cy="53" r="2" fill="#0a0a0a"></circle><circle cx="38" cy="53" r="5.5" fill="#f4f2ee"></circle><circle cx="38" cy="53" r="2" fill="#0a0a0a"></circle><g transform="rotate(18 29 46)" fill="#dc1f3a"><rect x="27" y="20" width="4" height="27"></rect><path d="M29 4 36 14.6A8.4 8.4 0 1 1 22 14.6Z"></path></g><circle cx="29" cy="46" r="2.2" fill="#0a0a0a"></circle></svg><h1>About</h1></div><p>Balancing a pole on a moving cart is a classic engineering puzzle, known as the inverted pendulum or cart-pole. The same idea helps keep a self-balancing scooter upright and a rocket pointing up.</p></header><main><section><h2>What is running?</h2><p>A program written in <a href="https://blood-lang.org/">Blood</a>, a new programming language. It works out how the cart and pole move and how hard the motor should push. It also draws the picture, writes the text and answers the buttons. It runs inside your browser, not on a server.</p><p>A Blood program can&#39;t reach a web page by itself, so a ready-made script from <a href="https://github.com/anomalyco/blood-web">blood-web</a> passes its instructions to the browser. The colours and layout are CSS, the usual language for that.</p><p>New to Blood? <a href="https://code-in-blood.github.io/Tutorial-in-Blood/chapters/00-setup/">Start the tutorial at chapter 0</a>.</p></section><section><h2>A look at the code</h2><p>You don&#39;t need to read code to follow this. Each piece has a short note on what it does. The code is copied from the simulator itself.</p><div class="bit"><div><h3>How hard should the motor push?</h3><p>This is the whole recipe. It adds up four reactions and stays within the strength of the motor. If the pole leans more than 57°, it gives up.</p><small>controller/controller.blood</small></div><pre><code><span class="k">pub</span> <span class="k">fn</span> push(s: physics.State, g: Gains) -&gt; f64 {
     <span class="k">if</span> wrap(s.angle).abs() &gt; GIVE_UP { <span class="k">return</span> <span class="n">0.0</span> }
     <span class="k">let</span> p = parts(s, g)
     <span class="k">let</span> want = p.angle + p.spin + p.x + p.speed
@@ -80,7 +104,7 @@ thead{display:none}tr,tbody th,td{display:block}tr{border-top:3px solid var(--re
     caps: []
     test_caps: []
     deps: [Dep { name: <span class="s">&quot;physics&quot;</span>, caps: [] }]
-}</code></pre></div><div class="bit"><div><h3>What if it tries anyway?</h3><p>I added a line that looks for a secret file. Blood refused to build the program.</p><small>Output of blood check, without its last hint</small></div><pre><code class="plain">[check] rejected service_wiring: this call needs `std.sys.Fs`, which the enclosing definition does not hold — write `needs { std.sys.Fs }` on it, or provide it at the root (controller.push) at controller/controller.blood:48:13 (expr 1)
+}</code></pre></div><div class="bit"><div><h3>What if it tries anyway?</h3><p>We added a line that looks for a secret file. Blood refused to build the program.</p><small>Output of blood check, without its last hint</small></div><pre><code class="plain">[check] rejected service_wiring: this call needs `std.sys.Fs`, which the enclosing definition does not hold — write `needs { std.sys.Fs }` on it, or provide it at the root (controller.push) at controller/controller.blood:48:13 (expr 1)
   --&gt; controller/controller.blood:48:13
    |
 48 |     let _ = std.sys.Fs.exists(&quot;secret.txt&quot;)

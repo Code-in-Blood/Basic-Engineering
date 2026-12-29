@@ -1,5 +1,7 @@
 # Balancing pendulum
 
+![The logo: a red drop on a pole, leaning on a white cart](dist/images/logo-192.png)
+
 A cart that keeps a pole upright, simulated in [Blood](https://github.com/anomalyco/blood) and shown on a web page. The Blood code runs live while you watch: start, pause, reset or change the speed, push the cart, drag the pole, try ready-made experiments, and change the motor and the physics.
 
 **[Open it in your browser](https://code-in-blood.github.io/Basic-Engineering/balancing-pendulum/).** You can also download the `dist` folder and open `pendulum.html`. It needs no server and no Blood.
@@ -12,7 +14,7 @@ A cart that keeps a pole upright, simulated in [Blood](https://github.com/anomal
 | `controller` | Decides how hard the motor pushes. Change this one to try your own ideas |
 | `app` | The whole simulator page: its state, buttons, picture, charts and text, compiled to WebAssembly |
 | `bundle` | A small Blood program that writes both pages. It holds the About page and copies the code shown there from the source files, so the two always match |
-| `page` | The pages' CSS, and in `page/blood-web` the ready-made script that connects Blood to the browser |
+| `page` | The pages' CSS, fonts and pictures, and in `page/blood-web` the ready-made script that connects Blood to the browser |
 | `dist` | The built pages |
 
 ## Change it and build it
@@ -43,6 +45,10 @@ The page is written in Blood with [blood-web](https://github.com/anomalyco/blood
 This project has no JavaScript of its own. WebAssembly can't reach a web page directly, so blood-web's script passes instructions between the two. The build also writes the page's text into the HTML, so it can be read before the script starts.
 
 blood-web is experimental and may change or disappear. The project uses one fixed version of it, commit `49f7dca`, and keeps a copy of the two scripts it needs, with their licence. To use another version, change `rev` in `app/package.blood` and `bundle/package.blood`, run `blood pkg lock`, and copy `blood-dom.min.js` and `blood-canvas2d.min.js` from its `js` folder.
+
+The pages ask no other website for anything: the fonts are in `page/fonts`, with their licences. The logo is drawn in `app/logo.blood`. If you change it, make new PNG files for `page/images` too.
+
+`sitemap.xml`, in the folder above this one, lists the pages for search engines.
 
 ## The energy rule
 

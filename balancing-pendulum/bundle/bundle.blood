@@ -1,5 +1,5 @@
 /// Builds the web pages: `dist/pendulum.html`, with the compiled simulator inside, and `dist/about.html`.
-/// Each page is one file that also works when it is opened from a folder.
+/// The pages also work when they are opened from a folder.
 namespace bundle
 
 /// The page doesn't have the text that `what` should replace, or the code it asks for doesn't exist.
@@ -25,22 +25,47 @@ pub fn definition(source: str, first: str) -> str fails { Missing } {
     fail Missing { what: first.clone() }
 }
 
-const ICON: str = r#"<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23dc1f3a' d='M16 1 25 15a11 11 0 1 1-18 0Z'/%3E%3C/svg%3E">"#
-const FONTS: str = "https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap"
+/// Where the finished pages live. Search engines and link previews need full addresses.
+const SITE: str = "https://code-in-blood.github.io/Basic-Engineering/balancing-pendulum/dist/"
 
-/// What both pages have in their head: the look, the fonts and the icon.
-fn finish(title: str, about: str, search: str, css: str, v: web.View<web.NoMsg>) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, Missing } {
-    let head = web.Head.new(title)
-    head.description = about.clone()
+/// What search engines, link previews and browser tabs say about a page.
+struct Card { file: str, title: str, about: str, css: str }
+
+/// Turns a page's content into a whole HTML file.
+fn finish(card: Card, v: web.View<web.NoMsg>) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let url = "$SITE${card.file}"
+    let head = web.Head.new(card.title)
+    head.description = card.about.clone()
+    head.canonical = url.clone()
     head.color_scheme = "dark"
-    head.meta("claude:search", search)
-    head.stylesheet(FONTS)
+    head.theme_color = "#dc1f3a"
+    head.favicon_svg("images/logo.svg")
+    head.favicon_png("images/logo-192.png", "192x192")
+    head.apple_touch_icon("images/logo-180.png")
+    head.og = web.OgMeta {
+        title: card.title.clone(), description: card.about.clone(), url: url.clone(), site_name: "Balancing pendulum"
+        image: "${SITE}images/preview.png", image_type: "image/png", image_width: "1200", image_height: "630"
+        image_alt: "The logo of the balancing pendulum: a red drop on a pole, leaning on a white cart"
+    }
+    head.twitter = web.TwitterMeta { title: card.title.clone() }
+    if card.file == "pendulum.html" {
+        head.add_json_ld("{\"@context\":\"https://schema.org\",\"@type\":\"WebApplication\",\"name\":\"Balancing pendulum\",\"url\":\"$url\",\"description\":\"${card.about}\",\"image\":\"${SITE}images/preview.png\",\"applicationCategory\":\"EducationalApplication\",\"operatingSystem\":\"Any\",\"isAccessibleForFree\":true}")
+    }
     head.style(std.sys.Fs.read_text("page/style.css")?)
-    head.style(std.sys.Fs.read_text(css)?)
+    head.style(std.sys.Fs.read_text(card.css)?)
     let page = web.Document.from_view(move head, v)
-    // The scripts go into the page itself, so it stays one file.
+    // The scripts go into the page itself, so that it also works when it is opened from a folder.
     page.runtime_src = ""
-    insert(page.render(), "</head>", ICON)?
+    page.render()
+}
+
+/// The logo and a page's name.
+pub fn title_bar(mut v: web.View<web.NoMsg>, name: str) {
+    v.div { v =>
+        v.class("title")
+        app.logo(mut v, "88")
+        v.h1 { v => v.text(name) }
+    }
 }
 
 fn simulator() -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, Missing } {
@@ -48,36 +73,48 @@ fn simulator() -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malforme
     let v = web.View.new<web.NoMsg>()
     app.site_links(mut v, "pendulum.html")
     v.header { v =>
-        v.h1 { v => v.text("Balancing pendulum") }
+        title_bar(mut v, "Balancing pendulum")
         v.p { v => v.text("A motor keeps this pole upright, the way you balance a broom on your hand. Can you knock it over?") }
+        v.el("noscript") { v => v.p { v => v.text("The simulator needs JavaScript, which is turned off in your browser. Turn it on to use the buttons.") } }
     }
     v.main_el { v =>
         let spec = web.IslandSpec { name: "pendulum", src: "data:application/wasm;base64,$wasm", trigger: .Load }
         v.island_of<web.NoMsg, app.App, app.Msg>(spec, app.first, app.draw)
     }
-    let page = finish(
-        "Balancing pendulum"
-        "A motor keeps a pole upright, live in your browser. Try to knock it over."
-        "A live balancing pendulum: a motor on a cart keeps a pole upright, like a broom on a hand. The visitor presses Start, pushes the cart, drags the pole and tries one-click experiments such as a weak motor or the Moon. A diagram shows how the motor decides, and all numbers, charts and settings open below. Black page with blood red accents."
-        "page/simulator.css"
-        v
-    )?
+    let page = finish(Card {
+        file: "pendulum.html"
+        title: "Balancing Pendulum: a live inverted pendulum simulator"
+        about: "Push, drag and try to knock over a pole that a motor keeps upright. A free inverted pendulum (cart-pole) simulator that runs live in your browser."
+        css: "page/simulator.css"
+    }, v)?
     for file in ["page/blood-web/blood-canvas2d.min.js", "page/blood-web/blood-dom.min.js"] {
         page = insert(page, "</body>", "<script type=\"module\">${std.sys.Fs.read_text(file)?}</script>\n")?
     }
     page
 }
 
+/// Copies everything in `page/NAME` to `dist/NAME`.
+fn copy(name: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all("dist/$name")?
+    for file in std.sys.Fs.list("page/$name")? {
+        std.sys.Fs.write("dist/$name/${file.name}", std.sys.Fs.read("page/$name/${file.name}")?)?
+    }
+}
+
 pub fn main() needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, Missing } {
+    copy("fonts")?
+    copy("images")?
+    let mark = web.View.new<web.NoMsg>()
+    app.logo(mut mark, "64")
+    std.sys.write_text("dist/images/logo.svg", mark.render_html(.Static))?
     std.sys.write_text("dist/pendulum.html", simulator()?)?
     let v = web.View.new<web.NoMsg>()
     draw_about(mut v)?
-    std.sys.write_text("dist/about.html", finish(
-        "About the pendulum"
-        "How the balancing pendulum works, with its Blood code."
-        "Explains the balancing pendulum simulator: excerpts of its Blood source code with notes, and a comparison table with Gymnasium's CartPole, MuJoCo and Matter.js. Black page with blood red accents and code blocks."
-        "page/about.css"
-        v
-    )?)?
-    std.sys.Stdio.write_out("wrote dist/pendulum.html and dist/about.html\n")?
+    std.sys.write_text("dist/about.html", finish(Card {
+        file: "about.html"
+        title: "How the Balancing Pendulum works: code and comparison"
+        about: "How an inverted pendulum stays upright, explained in plain words, with its Blood code and a comparison with Gymnasium CartPole, MuJoCo and Matter.js."
+        css: "page/about.css"
+    }, v)?)?
+    std.sys.Stdio.write_out("wrote the pages to dist\n")?
 }

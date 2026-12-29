@@ -129,8 +129,8 @@ fn comparison(mut v: web.View<web.NoMsg>) {
 pub fn draw_about(mut v: web.View<web.NoMsg>) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, Missing } {
     app.site_links(mut v, "about.html")
     v.header { v =>
-        v.h1 { v => v.text("About") }
-        v.p { v => v.text("Balancing a pole on a moving cart is a classic engineering puzzle. The same idea helps keep a self-balancing scooter upright and a rocket pointing up.") }
+        title_bar(mut v, "About")
+        v.p { v => v.text("Balancing a pole on a moving cart is a classic engineering puzzle, known as the inverted pendulum or cart-pole. The same idea helps keep a self-balancing scooter upright and a rocket pointing up.") }
     }
     let _ = v.open("main")
     v.section { v =>
@@ -158,7 +158,7 @@ pub fn draw_about(mut v: web.View<web.NoMsg>) needs { std.sys.Fs } fails { std.s
     ours(mut v, "How do the cart and pole move?", "These are Newton's laws for a weight on a light rod, hinged to a cart. The simulator uses them to move everything forward by a thousandth of a second at a time.", "physics/physics.blood", "pub fn slope(")?
     ours(mut v, "Does it obey the laws of physics?", "Without a motor, energy can only be lost. Blood makes up thousands of different carts, poles and worlds and checks that rule in each one. It passed all 20,000 it tried.", "physics/physics_tests.blood", "test \"with no push, energy never increases\"")?
     ours(mut v, "What is the motor code allowed to touch?", "Nothing but its own numbers. The empty caps list means that it can't open files, use the internet or read the clock.", "controller/package.blood", "Package {")?
-    bit(mut v, "What if it tries anyway?", "I added a line that looks for a secret file. Blood refused to build the program.", "Output of blood check, without its last hint", REFUSED, false)
+    bit(mut v, "What if it tries anyway?", "We added a line that looks for a secret file. Blood refused to build the program.", "Output of blood check, without its last hint", REFUSED, false)
     ours(mut v, "How does the page show it?", "This writes the sentence above the picture. The rest of the page is written the same way.", "app/words.blood", "pub fn status(")?
     v.close()
     comparison(mut v)
